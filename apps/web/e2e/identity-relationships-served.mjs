@@ -1389,14 +1389,14 @@ async function main() {
         rel?.current && chips.filter((row) => row.current).length === 1,
         chips.filter((row) => row.current).map((row) => row.href));
       /* `resources` is a bound tab, so it belongs to the first claim and not the second: it prints no number
-         because this session never opened it, which is the point the negative makes. The second list is the five
-         tabs the bound WBS screen's own usage note still names as authored. */
+         because this session never opened it, which is the point the negative makes. Map item 27 moves the
+         costs tab into that first class too, so the second list is the four tabs the note still names. */
       record("RL-NAV-a-bound-tab-the-visitor-never-opened-prints-no-number",
         chips.filter((row) => ["#/engineering/gantt", "#/engineering/wbs", "#/engineering/activities",
-          "#/engineering/resources"].includes(row.href)).every((row) => row.count === null),
+          "#/engineering/resources", "#/engineering/costs"].includes(row.href)).every((row) => row.count === null),
         chips.map((row) => [row.href, row.count]));
       record("RL-NAV-the-sample-tabs-carry-no-count",
-        chips.filter((row) => ["costs", "progress", "baselines", "calendars", "reports"]
+        chips.filter((row) => ["progress", "baselines", "calendars", "reports"]
           .includes(row.href.split("/").pop())).every((row) => row.count === null),
         chips.map((row) => [row.href, row.count]));
 
@@ -1491,9 +1491,12 @@ async function main() {
       record("RL-SAMPLE-the-bound-tab-has-no-sample-filter-input",
         !dom.actions.includes("filter-relationships") && !dom.fields.includes("relLag"),
         { actions: dom.actions, fields: dom.fields });
-      record("RL-SAMPLE-the-still-sample-note-names-five-tabs-not-six",
-        flat(read.templates["eng.wbsUsageNote"]).includes("Costs, Progress, Baselines, Calendars and Reports")
-          && !/Costs, Progress, Baselines, Calendars, Relationships/.test(flat(read.templates["eng.wbsUsageNote"])),
+      /* Item 27 bound the costs tab, so the note that lists what is still the prototype's lost its first name.
+         The tail below is read from the harvested sentence rather than retyped, asks for the four names that
+         remain in it, and refuses the tail this unit corrected. */
+      record("RL-SAMPLE-the-still-sample-note-names-four-tabs-not-five",
+        flat(read.templates["eng.wbsUsageNote"]).includes("Progress, Baselines, Calendars and Reports")
+          && !/Costs, Progress, Baselines, Calendars/.test(flat(read.templates["eng.wbsUsageNote"])),
         flat(read.templates["eng.wbsUsageNote"]).slice(0, 300));
     });
 

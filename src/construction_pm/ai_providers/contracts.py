@@ -33,6 +33,10 @@ class ErrorKind(str, Enum):
     SERVER = "server"
     CONFIGURATION = "configuration"
     CANCELLED = "cancelled"
+    # Mission 63844: HTTP 402 (payment required / exhausted balance) is its own
+    # class so an unfunded account is reported honestly instead of as a
+    # generic refusal, and no retry loop can mistake it for transient.
+    INSUFFICIENT_FUNDS = "insufficient_funds"
 
 
 @dataclass(frozen=True)

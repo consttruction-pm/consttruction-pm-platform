@@ -59,7 +59,11 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     # summary register) now close the registry, and 65 to 73 append the estimation, status-update,
     # job-service, website-publisher, earned-value, notebook-note, website-graphics, website-report
     # and hosted-MCP project-selection registers behind them.
-    assert len(PRODUCTION_STEPS) == 75
+    # Steps 74 to 78 then add the website scheme-element columns, the append-only
+    # AI usage ledger, the versioned CUBI Credits pricing catalog, the credit
+    # settlement lifecycle that spends from it, and the shared-wallet allocations that
+    # let a member spend from the owner's balance under caps.
+    assert len(PRODUCTION_STEPS) == 79
     assert step.revision == 1
     assert step.run is _initialize_report_organizations
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -113,6 +117,10 @@ def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None
         73,
         74,
         75,
+        76,
+        77,
+        78,
+        79,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 43))

@@ -82,6 +82,9 @@ LIVE_READ_STEPS: Tuple[LiveReadStep, ...] = (
 PROVIDER_REQUIREMENTS: Dict[str, Tuple[str, ...]] = {
     "minimax": ("CUBI_AI_PROVIDERS_ENABLED", "CUBI_MINIMAX_API_KEY"),
     "xiaomi-mimo": ("CUBI_AI_PROVIDERS_ENABLED", "CUBI_MIMO_API_KEY"),
+    # Mission 83419 WP-C: shipped profile, zero credentials anywhere — the GAP
+    # row names the settings so activation is a checklist, not archaeology.
+    "qwen": ("CUBI_AI_PROVIDERS_ENABLED", "CUBI_QWEN_API_KEY"),
 }
 
 

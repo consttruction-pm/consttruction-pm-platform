@@ -794,6 +794,80 @@ def _initialize_ai_gateway(connection: Any) -> None:
     )
 
 
+def _initialize_ai_usage_ledger(connection: Any) -> None:
+    """Create the append-only AI usage ledger (mission 83419, closes 63844 G1).
+
+    One immutable row per provider turn; the primary key IS the idempotency
+    anchor a future billing engine replays against. No pricing policy lives in
+    this schema — the internal-credit column is CHECK-forced NULL until the
+    owner decides tariffs. The store must not commit here: the migration
+    runner owns the transaction.
+    """
+    from ..ai_usage_ledger import PostgresUsageLedger
+
+    PostgresUsageLedger(connection).initialize()
+    _harden_tables(connection, ("ai_usage_ledger",))
+
+
+def _initialize_ai_credit_pricing(connection: Any) -> None:
+    """Create the versioned CUBI Credits pricing catalog (mission 84721, G6).
+
+    Tariff, policy and valuation tables — shipped EMPTY. That is the point: a
+    price only exists once an operator installs a versioned row, so no code path
+    can charge a customer from a number the code invented, and changing a rate
+    means a new ``tariff_version`` rather than an UPDATE, which is what makes
+    "a new rate never reprices a past transaction" a schema fact instead of a
+    convention. Additive only: step 76's append-only ledger is untouched, and
+    the credit-value of 84721 §2 stays deliberately uninstalled. The store must
+    not commit here: the migration runner owns the transaction.
+    """
+    from ..ai_credit_pricing import PostgresPricingCatalog
+
+    PostgresPricingCatalog(connection).initialize()
+    _harden_tables(
+        connection,
+        ("ai_credit_tariff", "ai_credit_pricing_policy", "ai_credit_valuation"),
+    )
+
+
+def _initialize_ai_credit_settlement(connection: Any) -> None:
+    """Create the reserve/settle/release/reconcile lifecycle (mission 84721, G2).
+
+    Wallet, reservation and journal — all keyed by the ``turn_id`` step 76's ledger
+    already mints. The tables ship with no wallet and no reservation: nothing here
+    creates a balance, because 84721 §2 leaves the value of a CUBI Credit and the
+    sales packages undecided. The journal gets the append-only trigger (evidence is
+    never edited) while the wallet and the reservation move by design, which is the
+    point of a hold-then-settle lifecycle. The store must not commit here: the
+    migration runner owns the transaction, and a request path that reserves has to
+    keep its own transaction open or the hold is not a serialisation point.
+    """
+    from ..ai_credit_settlement import PostgresCreditSettlement
+
+    PostgresCreditSettlement(connection).initialize()
+    _harden_tables(
+        connection,
+        ("ai_credit_wallet", "ai_credit_reservation", "ai_credit_transaction"),
+    )
+
+
+def _initialize_ai_credit_sharing(connection: Any) -> None:
+    """Create the shared-wallet policy rows and their history (mission 84721, §6).
+
+    The allocation and its audit log only. No usage table is added: caps are
+    computed from step 78's ``ai_credit_reservation`` rows, because a second copy of
+    consumption is the parallel balance 84721 §1 forbids and it would drift the
+    moment a turn settled. Nothing ships allocated — an owner has to grant leave
+    before any member can charge a wallet — and the audit log gets the append-only
+    trigger, since "who raised this cap" is the owner's own defence. The store must
+    not commit here: the migration runner owns the transaction.
+    """
+    from ..ai_credit_sharing import PostgresCreditSharing
+
+    PostgresCreditSharing(connection).initialize()
+    _harden_tables(connection, ("ai_credit_allocation", "ai_credit_allocation_audit"))
+
+
 def _initialize_activity_operations(connection: Any) -> None:
     """Create the Cut/Copy/Paste/Delete idempotency journal and audit log.
 
@@ -2476,6 +2550,30 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "identity-self-registered-account",
         1,
         _initialize_identity_self_registered_column,
+    ),
+    MigrationStep(
+        76,
+        "ai-usage-ledger",
+        1,
+        _initialize_ai_usage_ledger,
+    ),
+    MigrationStep(
+        77,
+        "ai-credit-pricing",
+        1,
+        _initialize_ai_credit_pricing,
+    ),
+    MigrationStep(
+        78,
+        "ai-credit-settlement",
+        1,
+        _initialize_ai_credit_settlement,
+    ),
+    MigrationStep(
+        79,
+        "ai-credit-sharing",
+        1,
+        _initialize_ai_credit_sharing,
     ),
 )
 

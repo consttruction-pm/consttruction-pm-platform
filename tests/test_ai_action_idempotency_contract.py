@@ -289,3 +289,57 @@ def test_the_connector_hands_every_call_a_fresh_key(booted) -> None:
     fresh, where = instrument.transport_mints_a_fresh_key()
     assert fresh is True, where
     assert "mcp-" in where and "uuid" in where, where
+
+
+class TestTheWriteGuardTieringIsPinned:
+    """The tier is a write-safety decision, so its shape is a test, not a prose count.
+
+    ``handler_guard`` says which recovery a retried write can expect: ``store`` (a durable register
+    owns the answer), ``threaded`` (the proposal key reaches a durable call) and ``none`` (the key is
+    accepted and dropped). :func:`test_every_write_id_is_declared_in_an_idempotency_tier` proves every
+    write resolves to exactly one tier, but it only checks the tier *set* -- it does not pin *how many*
+    ids land in each, nor *which* ids are the guard-less nine. That leaves a real drift open: a handler
+    that silently gains or loses a durable store call moves its id between tiers while every existing
+    assertion still passes, and ``ASSISTANT_TOOL_REGISTRY.md`` recorded the ``store 14 / threaded 14 /
+    none 9`` split as a bare count with the nine ids never named. Here the split and the exact nine are
+    pinned -- the same shape as pinning a surface's exact membership rather than only its size.
+    """
+
+    #: Measured with ``tools/assistant_contract_integrity.py`` on this tree: the nine write ids whose
+    #: handler chain reaches neither a durable register nor a threaded key, so a retry that gets past
+    #: the approval gate would run them again (the connector hands each call a fresh key).
+    GUARD_NONE_IDS = frozenset(
+        {
+            "change.draft_request",
+            "coaching.progress_record",
+            "coaching.session_start",
+            "compliance.run_checks",
+            "field.log_event",
+            "form_clone",
+            "form_workflow",
+            "global_change.execute",
+            "report.run",
+        }
+    )
+
+    def _writes(self, rows):
+        return [row for row in rows if row["side_effect"] != "none"]
+
+    def test_the_write_guard_tiers_split_14_14_9(self, booted) -> None:
+        _instrument, _contracts, rows = booted
+        writes = self._writes(rows)
+        assert len(writes) == 37, sorted(row["id"] for row in writes)
+        split: dict[str, int] = {}
+        for row in writes:
+            split[row["handler_guard"]] = split.get(row["handler_guard"], 0) + 1
+        assert split == {"store": 14, "threaded": 14, "none": 9}, split
+
+    def test_the_guard_less_writes_are_named_not_counted(self, booted) -> None:
+        _instrument, _contracts, rows = booted
+        none_ids = {
+            row["id"] for row in self._writes(rows) if row["handler_guard"] == "none"
+        }
+        assert none_ids == self.GUARD_NONE_IDS, (
+            f"a write gained a durable guard (left `none`): {sorted(self.GUARD_NONE_IDS - none_ids)}; "
+            f"a write lost its guard (entered `none`): {sorted(none_ids - self.GUARD_NONE_IDS)}"
+        )

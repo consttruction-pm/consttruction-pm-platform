@@ -1841,7 +1841,9 @@ async function main() {
          carries a number that no read answers. A bound tab shows nothing until its own read is ready and the
          read's figure afterwards, and the relationships read belongs to the relationships leg, not to this one —
          so what this session can prove is the negative on both sides: no count on a tab with no read, no count
-         on a bound tab whose read this page never asked for, and the authored sixteen nowhere on the header. */
+         on a bound tab whose read this page never asked for, and the authored sixteen nowhere on the header.
+         Map item 27 moves the costs tab into that second class: it is bound now, and this session never
+         asked for its reads, so its missing count is bound-but-unopened rather than sample. */
       record("GT-CHIP-no-tab-without-an-answered-read-prints-a-count",
         nav.links.filter((row) => ["costs", "progress", "baselines", "calendars", "reports", "relationships"]
           .includes(row.href.split("/").pop())).every((row) => row.count === null),
@@ -1861,7 +1863,7 @@ async function main() {
          counts the load's own requests. */
       /* The sample side of this round trip moved with map item 26: the relationships tab has a read of its own
          now, so it can no longer prove that a tab beside the bound one draws the module and asks the platform
-         nothing. Calendars can. It is one of the five tabs the bound WBS screen's usage note still names as
+           nothing. Calendars can. It is one of the four tabs the bound WBS screen's usage note still names as
          authored, it draws the module's calendar book, and it issues no read of its own. */
       requests.length = 0;
       const moved = await page.evaluate(`(() => {
