@@ -35,7 +35,11 @@ from .scheduling.resource_dependent_placement import (
 )
 from .scheduling.calendar_resolution import resolve_relationship_lag_resolvers
 from .scheduling.schedule import ScheduleResult, schedule
-from .scheduling.schedule_checks import ScheduleCheckFinding, evaluate_schedule_checks
+from .scheduling.schedule_checks import (
+    ScheduleCheckFinding,
+    evaluate_schedule_checks,
+    schedule_check_analyses,
+)
 from .scheduling.schedule_options import ScheduleMode
 from .scheduling.time_forward_pass import TimeScheduledActivity
 from .scheduling.time_schedule import (
@@ -78,6 +82,10 @@ class ScheduleEvaluationResult:
     # boundary that owns both sides, so no caller has to infer a population from the
     # size of a payload.
     schedule_completeness: Mapping[str, object] | None = None
+    # Which declared Check Schedule analyses this calculation could not run, and why.
+    # Carried beside the findings so the report can tell "checked and clean" from
+    # "no data date to check against" instead of leaving a zero count to be read as a pass.
+    schedule_check_analyses: tuple[Mapping[str, str], ...] = ()
 
     @property
     def evaluated_activity_ids(self) -> tuple[str, ...]:
@@ -367,6 +375,9 @@ def _evaluate_materialized(
                 schedule_check_findings=evaluate_schedule_checks(
                     source, date_result=result
                 ),
+                schedule_check_analyses=schedule_check_analyses(
+                    source, date_result=result
+                ),
                 schedule_check_population={
                     "activities": len(source.activities),
                     "relationships": len(source.relationships),
@@ -426,6 +437,9 @@ def _evaluate_materialized(
             time_activities=timed_result.early_activities,
             time_result=timed_result,
             schedule_check_findings=evaluate_schedule_checks(
+                source, time_result=timed_result
+            ),
+            schedule_check_analyses=schedule_check_analyses(
                 source, time_result=timed_result
             ),
             schedule_check_population={

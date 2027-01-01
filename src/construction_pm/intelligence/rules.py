@@ -49,6 +49,13 @@ _SCHEDULE_CHECK_NOTES: Final[Mapping[str, str]] = {
     "ACTIVITY_CONSTRAINT": "an activity carries a hard constraint outside the preferred set",
     "MANDATORY_CONSTRAINT": "a mandatory constraint pins an activity date",
     "NEGATIVE_LAG": "a relationship applies negative lag",
+    "POSITIVE_LAG": "a relationship applies a positive lag",
+    "LONG_LAG": "a relationship lags by more than the shipped long-lag threshold",
+    "NON_FINISH_TO_START": "a relationship is not Finish to Start",
+    "OUT_OF_SEQUENCE": "an activity progressed before a predecessor finished",
+    "DANGLING_START": "an activity has predecessors but none drives its start",
+    "DANGLING_FINISH": "an activity has successors but none is driven by its finish",
+    "INVALID_PROGRESS_DATE": "an activity's progress date is wrong against the data date",
 }
 
 _FACT_REGISTERS: Final[tuple[tuple[str, str, str, str, tuple[str, ...], str | None], ...]] = (
