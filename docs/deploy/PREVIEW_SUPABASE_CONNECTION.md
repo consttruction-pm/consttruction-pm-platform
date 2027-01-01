@@ -457,3 +457,117 @@ shell) therefore remains **unmeasurable** on this build rather than fixed: the l
 workbench title were correct Persian, and the panel that carries the offending copy is behind the
 stall. `VERIFIED_ON_PREVIEW` stays **BLOCKED** on F-8/F-9/F-11/F-12 plus F-14/F-15, with the client-side
 boot stall as the only gate that cannot be worked around from the wire.
+
+## 2027-01-01 — the build moved to `d882de7fb`, the گزارش node went fully green, and F-8 narrowed to the persistence layer
+
+Deployed identity: `GET /api/health/ready` answers `schema.version` 79 / `tables` 189, which is only
+possible from migration steps 77-79 (`deployment/migrations.py:2556-2582`), so the origin serves
+`d882de7fb` (#2935). My project `l4walk3-1798720028` survived that deployment: wbs 2 rows, activities
+1 row, relationships 0 (measured, `walk-d882de7fb.json`).
+
+**Correction to the 2026-12-31 section, owed to whoever reads it next.** That section attributes the
+snapshot 500 to the route's own `except (TypeError, KeyError)` arm. That is wrong, and the envelope
+proves it: that arm calls `self._error(500, "INTERNAL_ERROR", "error.internal")`, which returns
+`{"code","retryable","message_key","available_actions"}` — exactly what `/p6/codes` answers (measured
+again at 03:31:09.397Z, `t6zd8-1798774279286-525fe354e79a`). The snapshot, summarize and expenses
+failures answer `{"code": "INTERNAL_ERROR"}` and nothing else, i.e. `deployment/production_web.py:505-507`,
+the bare `except Exception:` that prints `traceback.print_exc()` and never reaches the route's arms.
+F-9 and F-8 therefore have **different producers**, and every bare-envelope 500 is guaranteed to have
+written a traceback. Same section, second correction: it treats the null activity dates as evidence of
+F-8's reach. `GET /p6/activities` now reads A-100 back with `duration_value "5" working-day`,
+`status "Not Started"`, `record_revision 1` and `actual_start`, `actual_finish`, `expected_finish`,
+`planned_finish` all null — the first three are progress fields this account never wrote, so their
+nulls describe my data, not the defect. The only defensible statement is the weak one: no schedule
+output exists because no snapshot has ever published.
+
+**F-8 is not a request-shape, permission or seeding problem.** Three hypotheses were tested and two
+died. (a) Optional headers: `Idempotency-Key`, `X-Request-Id`, or both — still 500 at 03:47:56.537Z,
+03:47:57.190Z and 03:47:57.764Z (`lt5w9-…5580`, `hctg7-…22cd`, `jm2bn-…f1ff`); `publish()` accepts both
+as `None` (`p6_schedule_snapshot_publication_api.py:181-191`). (b) Permissions: the settings write is
+guarded by the same `_require_schedule_permission(…, Permission.PROJECT_SCHEDULE)`
+(`p6_schedule_snapshot_publication_api.py:58-80,119`) and it returned 201 on this project minutes
+before, so the privilege exists. (c) Seeding: this project had no calendar and no settings row, which
+is the difference between it and the platform's own acceptance test. It was seeded with exactly the
+bodies that test uses (`tests/integration/test_engineering_acceptance_postgres_live.py:272-386` on this
+commit, with `schedule_options` built by the server's own
+`project_schedule_settings_repository._schedule_options_payload`, 27 fields): `POST /p6/calendars` → 200
+`CAL-L4-SEED@v1`, `record_revision 1`, `schedulable true` (03:53:00.640Z, `28nvd-…021`);
+`POST /p6/schedule/settings` → **201** (03:53:01.272Z, `jdrrs-…96de`) and `GET` reads it back 200 with
+`mode DATE_BASED` and the calendar bound (03:53:01.851Z). With both rows stored, the snapshot still
+answers the same bare 500 (03:53:02.402Z `jj7cn-…54e`, and again 03:55:05.268Z `zbhcz-…717`). What is
+left: `schedule_snapshot_publisher.py:140-144` already converts `TypeError/ValueError/ArithmeticError`
+into a caught `ScheduleSnapshotPublicationError`, and the route also catches `TypeError/KeyError`
+(`http/project_lifecycle_routes.py:3998`), so the escaping type is neither of those classes — it comes
+from inside `with self.transaction_manager.transaction()` as a database/driver error or an
+`AttributeError` from a composed dependency, which is exactly what the traceback names. Line 1 owns it;
+the freshest ids to pull are 03:53:02.402Z and 03:55:05.268Z.
+
+**گزارش is now proven end-to-end on Preview, with real persisted rows — it does not depend on F-8.**
+`POST /p6/summarize` is broken (below) but the report path is not: `POST /api/projects/<pid>/reports`
+with an `Idempotency-Key` created `L4-RPT-1` at 03:43:57.244Z (200, `record_revision 1`), `GET` read it
+back (03:43:57.818Z), `POST …/reports/L4-RPT-1/run` returned `run_id RUN-L4-RPT-1-1` with
+`row_count 1` and the real row `{"activity_id":"A-100","name":"Activity A-100","activity_type":"Task
+Dependent","status":"Not Started"}` (03:43:58.357Z), `GET …/runs` listed it (03:43:58.920Z),
+`GET …/runs/RUN-L4-RPT-1-1` re-read the same row (03:43:59.475Z), and both exports returned real
+documents: CSV 200 with the labelled header line `"Activity ID,Activity Name,Activity Type,Status,Actual
+Start,Expected Finish"` and the data row (03:44:00.001Z), XLSX 200 as a genuine zip stream (03:44:00.552Z).
+Replaying the create with the same idempotency key returned the same definition (03:44:01.378Z); a
+second subject worked the same way (`L4-RPT-2`, subject `resources`, create 03:44:01.909Z, run 200
+`row_count 0` — the project has no resources). Concurrency and lifecycle were then exercised on the
+same definition: a stale `PUT` with `expected_revision 99` refused `409 REPORT_REVISION_CONFLICT`
+(03:45:28.725Z), the correct `PUT` advanced `record_revision` 1 → 2 (03:45:29.252Z), the next run bound
+`report_revision 2` (03:45:29.777Z), and both definitions deleted cleanly (`{"deleted": true}` at
+03:45:30.326Z and 03:45:30.875Z), leaving `reports: 0` — the project holds no leftovers. The served
+catalogue offers three subjects with 8/7/8 fields (`activities`, `resources`, `risks`). Two contract
+notes for the owning line: `parameters` must be a **list** of bindings on the definition
+(`report_parameters.py:200-215`) but a **dict** of values on the run (`http/project_lifecycle_routes.py:7246-7253`),
+and `POST /reports` without an idempotency key refuses `400 REPORT_IDEMPOTENCY_KEY_REQUIRED`
+(03:34:23.529Z) — both are intent, recorded not filed.
+
+**Two new failures, filed with their causes.** *F-16*: `POST /api/projects/<pid>/p6/summarize` answers
+the bare-envelope 500 for every body this origin's own contract allows — valid catalogue fields at
+03:34:21.889Z (`8dnl9-…2616`) and 03:47:56 (independent attempts), empty body at 03:34:22.743Z
+(`tbk92-…edec`), and again after the calendar+settings seeding at 03:55:02.903Z (`55tdc-…5b03`). The
+handler's declared input is only `contract_version`, `scope`, `starting_wbs_id`
+(`summarize.py:992-1006`), so this is not a probe artifact, and it is a **second independent root for
+زمان‌بندی output**: summarize does not read a snapshot, so fixing F-8 will not make the Summary Service
+answer. Owner: the schedule/summary line (2/5). *F-17*: `GET /api/projects/<pid>/p6/expenses` answers
+the same bare envelope with no query (03:31:08.149Z `nrtqv-…97ba`, 03:34:24.654Z `xxgcd-…60dd`,
+03:55:03.629Z `96pxc-…e13`), with `?activity_id=A-100`, and with `?wbs_id=SUB-A`; the handler has no 500
+arm at all, only `except (TypeError, ValueError, ArithmeticError) → 400 P6_EXPENSE_REQUEST_INVALID`, so
+like F-8 the exception escapes to the catch-all. This is the costs surface that PR #2934 (`0245e62b0`)
+bound to the identity costs tab hours earlier, so it goes to that author with the read-back that
+`GET /p6/cost-accounts` and `GET /p6/financial-periods` answer 200 — the register reads around it work,
+the expenses read does not.
+
+**Three probes retracted, so nobody chases them.** `GET /p6/schedule` (03:55:04.761Z),
+`GET /p6/comparisons/latest` (03:56:59.315Z) and `POST /p6/earned-value/summary` (03:56:58.746Z) all
+answered `404 ROUTE_NOT_FOUND`, and none of those three paths exists anywhere in the deployed tree —
+they were my inventions, not unwired doors. Correct-by-design; nothing filed.
+
+**The baseline → earned-value chain is one F-8 fix away and refuses honestly.** `POST /p6/baselines/capture`
+for a new `BL-L4B` returned `404 BASELINE_CAPTURE_SCHEDULE_SNAPSHOT_MISSING` (03:56:56.512Z,
+`h8nkf-…a9b8`), `GET /p6/baselines` is `[]` (03:56:57.107Z), and `GET /p6/baselines/summary` answers the
+role table with all four roles null (03:56:57.668Z). After last week's `POST /p6/financial-periods/batch`
+seeded 12 monthly periods, `POST /p6/earned-value/periods` no longer complains about periods; it now
+refuses `EVM_BASELINE_ACTIVITIES_EMPTY:BL-L4B` (03:56:58.199Z) — accurate, since nothing can populate a
+baseline without a published snapshot. One wording nit for the EVM owner: that code says the baseline's
+activities are empty while its `message_key` says `error.p6.baseline.not_found` and the baseline list is
+indeed empty, so a nonexistent id and an empty baseline are reported with one mixed signal.
+
+**Leveling has no run verb on this build, and that is a scope question rather than a crash.**
+`GET /p6/level-resources` answers 200 `{"kind":"level_resources_catalogue", …}` (03:55:05.814Z,
+`5mgm7-…84f9`) and the settings read it needs now works, but `POST /p6/level-resources` answers 405 and
+`/p6/level-resources` is the only leveling path in the deployed HTTP layer
+(`http/project_lifecycle_routes.py:3722-3731`). The client matches: `Shift+F9` / Tools ▸ Level Resources
+resolves to `dialog.level-resources` (`apps/web/src/workspace-desktop-shell.ts:2069,3671`) and its own
+test states the dialog's job is "to read the leveling catalogue"
+(`apps/web/src/workspace-desktop-shell.test.ts:1392`). So Tools ▸ Level Resources can show a plan but
+cannot apply one through this origin; whether applying is in this release's scope belongs to the
+leveling owner, and it is recorded here as a question, not as a defect.
+
+F-9, F-11 and F-12 were re-checked on `d882de7fb` and are unchanged: `/p6/codes` 500 (platform
+envelope, `retryable true`), `/ai/actions/tools` 404 with `/ai/actions/proposals` 403 (both now fast,
+~0.5 s), and the authenticated `/workbench/` and `/app` pages never reached an interactive state inside
+the bounded waits. `VERIFIED_ON_PREVIEW` stays **BLOCKED**, now on F-8, F-9, F-11, F-12, F-14, F-15,
+F-16 and F-17, with the reports chain explicitly **not** part of that blocked set.
