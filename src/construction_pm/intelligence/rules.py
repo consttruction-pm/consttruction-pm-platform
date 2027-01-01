@@ -59,6 +59,11 @@ _SCHEDULE_CHECK_NOTES: Final[Mapping[str, str]] = {
     "DANGLING_START": "an activity has predecessors but none drives its start",
     "DANGLING_FINISH": "an activity has successors but none is driven by its finish",
     "INVALID_PROGRESS_DATE": "an activity's progress date is wrong against the data date",
+    # Help v26 gives each threshold analysis its own paragraph and the same three exclusions
+    # (engineering-v26 pages.txt:30719-30723 and :30729-30733, printed p. 52 of 187), and prints no
+    # default figure for either, so the note names what the activity is measured against instead.
+    "LARGE_FLOAT": "an activity's calculated total float is greater than the threshold the analysis ran with",
+    "LARGE_DURATION": "an activity's remaining duration is greater than the threshold the analysis ran with",
     # Help v26 states both halves of this analysis and the three kinds it takes out
     # (engineering-v26 pages.txt:30742-30749, printed p. 52 of 187), so the note names the reference
     # the activity was measured against rather than repeating the title.
