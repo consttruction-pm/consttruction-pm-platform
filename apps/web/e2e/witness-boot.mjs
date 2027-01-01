@@ -50,14 +50,96 @@ export async function ensurePreview(baseUrl, log = (line) => console.log(line)) 
 }
 
 /**
+ * WT-002 (task #47): a walk that dies on the way to its teardown is a fact about the RUN, not a clause of the
+ * contract being witnessed.
+ *
+ * Twenty-four harnesses, counted over `apps/web/e2e` at main `d882de7fb` and re-measured on every tree by the
+ * census in `witness-boot.test.mjs`, record that death by pushing
+ * `{ id: "<spec>-aborted", name: "the run reaches its teardown without throwing", status: "fail" }` into the same
+ * array the verdict and the register are computed from. The run does go red, which is why the shape survived - but the artifact then publishes a scenario no
+ * Help page or contract request names, and the ledger keeps it as a leg. Measured in the register's own history:
+ * `administration-v26` booked "2 scenarios, 0 pass / 2 fail; ids 01,administration-aborted", `exchange-v26`
+ * booked "ids 01,exchange-aborted", and `tools005-summary-periods-v26` booked
+ * "ids S1,S2,tools005-summary-periods-aborted". A reader chasing those rows hunts a product scenario that does
+ * not exist, and the `scenarios`/`first_failure` cells stop being a map of the walk.
+ *
+ * A record is an abort only when all three marks agree - an id ending `-aborted`, a name that speaks of the
+ * teardown, and a status that is not a pass. The id namespace belongs to the harness, so a product leg is
+ * allowed to be called something like "abort on confirm"; matching on one mark alone would file a real
+ * behaviour under harness noise, which is the same defect pointed the other way. `phase: "teardown"` is what this
+ * module writes on the way out, and deliberately not what it reads: a leg may describe the phase it measured, and
+ * re-classifying one as harness noise would hide an observation the witness exists to make. Reading only the three
+ * marks costs nothing on the corpus - all twenty-four pushes carry them (measured at `d882de7fb`).
+ */
+const ABORT_ID_SUFFIX = "-aborted";
+const ABORT_NAME_MARK = "teardown";
+
+/**
+ * @param {{ id?: string, name?: string, status?: string }|null|undefined} entry
+ * @returns {boolean} true when this entry is the harness's own death record
+ */
+export function isWitnessAbort(entry) {
+  if (!entry || typeof entry !== "object") return false;
+  if (entry.status === "pass") return false;
+  return typeof entry.id === "string" && entry.id.endsWith(ABORT_ID_SUFFIX)
+    && typeof entry.name === "string" && entry.name.includes(ABORT_NAME_MARK);
+}
+
+/**
+ * Split a harness's scenario list into the product legs and the run's own deaths, without losing either.
+ *
+ * Nothing is dropped: the extracted records are re-published under `report.aborts` with `phase: "teardown"`
+ * stamped on, and the count under `report.aborted`. An artifact that hides an abort behind an empty list would
+ * be a worse book than the one this replaces.
+ *
+ * @param {Array<object>} scenarios
+ * @param {Array<object>} carried aborts the harness already published itself, if any
+ * @returns {{ product: Array<object>, aborts: Array<object> }}
+ */
+export function splitWitnessAborts(scenarios, carried = []) {
+  const list = Array.isArray(scenarios) ? scenarios : [];
+  const prior = Array.isArray(carried) ? carried : [];
+  const product = [];
+  const aborts = [];
+  const booked = new Set();
+  const take = (entry) => {
+    if (!entry || typeof entry !== "object") {
+      aborts.push(entry); // A harness that published a bare token as an abort still said the run died.
+      return;
+    }
+    // An id is unique inside a harness's own scenario namespace, so one id reaching the stamp twice is a single
+    // death seen twice — the shape of a harness that also pushed the record into `report.aborts` itself, or of a
+    // report stamped on two exit paths — and not two aborts. A record with no id is kept: an unnamed death is
+    // still a death, and dropping it is the error this unit is about.
+    const key = typeof entry.id === "string" ? entry.id : "";
+    if (key) {
+      if (booked.has(key)) return;
+      booked.add(key);
+    }
+    aborts.push({ ...entry, phase: "teardown" });
+  };
+  for (const entry of list) {
+    if (isWitnessAbort(entry)) take(entry);
+    else product.push(entry);
+  }
+  for (const entry of prior) take(entry);
+  return { product, aborts };
+}
+
+/**
  * The outcome string the CI gate reads. `ci-witness-verdict.mjs` counts a scenario as failed when its
  * status is not exactly "pass", and refuses a report with no scenarios, so the same rules are used here
  * rather than a harness-local idea of "mostly green".
  *
+ * Aborts are an argument, not a guess: a walk that never reached its teardown has no green reading, whatever
+ * the legs that did run recorded.
+ *
  * @param {Array<{ status?: string }>} scenarios
+ * @param {Array<unknown>} [aborts]
  * @returns {"passed" | "failed" | "no_scenarios"}
  */
-export function witnessGateStatus(scenarios) {
+export function witnessGateStatus(scenarios, aborts = []) {
+  if (Array.isArray(aborts) && aborts.length > 0) return "failed";
   if (!Array.isArray(scenarios) || scenarios.length === 0) return "no_scenarios";
   return scenarios.every((entry) => entry?.status === "pass") ? "passed" : "failed";
 }
@@ -67,17 +149,30 @@ export function witnessGateStatus(scenarios) {
  * already filled. Call it before serialising on every exit path, green or not: a report that never says
  * what happened is indistinguishable from a run that never reached its report step.
  *
+ * The stamp is also where an abort stops being a scenario (see `isWitnessAbort` above): every harness that
+ * reaches a report comes through this function, so the separation holds for a harness that still pushes the
+ * death record into its own list, and no per-harness edit is needed to keep a crashed run out of the ledger's
+ * `ids` cells. The run stays red - `status` is "failed" whenever an abort exists.
+ *
  * @param {Record<string, unknown>} report
  * @param {Array<{ status?: string }>} scenarios
  * @returns {Record<string, unknown>} the same report, stamped
  */
 export function stampWitnessReport(report, scenarios) {
   const list = Array.isArray(scenarios) ? scenarios : [];
-  const failed = list.filter((entry) => entry?.status !== "pass").length;
-  report.scenarios = list;
-  report.status = failed === 0 && list.length > 0 ? "passed" : list.length === 0 ? "no_scenarios" : "failed";
-  report.passed = list.length - failed;
+  const { product, aborts } = splitWitnessAborts(list, Array.isArray(report.aborts) ? report.aborts : []);
+  const failed = product.filter((entry) => entry?.status !== "pass").length;
+  // Counters are computed over the product legs, which is exactly what `ci-witness-verdict.mjs` recomputes from
+  // `report.scenarios` and cross-checks against these two numbers. Publishing a counter that included the abort
+  // would turn a reporting improvement into a `*_counter_mismatch` refusal, and a red that nobody can read.
+  report.scenarios = product;
+  report.aborts = aborts;
+  report.aborted = aborts.length;
+  report.passed = product.length - failed;
   report.failed = failed;
+  report.status = aborts.length > 0
+    ? "failed"
+    : failed === 0 && product.length > 0 ? "passed" : product.length === 0 ? "no_scenarios" : "failed";
   return report;
 }
 

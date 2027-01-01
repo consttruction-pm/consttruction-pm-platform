@@ -90,6 +90,30 @@ def _compose_call_keywords(path: Path) -> list[str]:
     return [kw.arg for kw in calls[0].keywords if kw.arg]
 
 
+def _compose_call_keyword_sources(path: Path) -> dict[str, str]:
+    """``{keyword: source of the value handed}`` for the same deployed call.
+
+    The names alone would pass with ``differences=None``, which is the shape the deployment had
+    before the scenario family was mounted: the registers it reads would silently be its own.
+    """
+
+    text = path.read_text(encoding="utf-8")
+    tree = ast.parse(text)
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "compose_comparisons_service"
+    ]
+    assert calls, f"no compose_comparisons_service call found in {path.name}"
+    return {
+        kw.arg: ast.get_source_segment(text, kw.value) or ""
+        for kw in calls[0].keywords
+        if kw.arg
+    }
+
+
 # ---------------------------------------------------------------- the single construction site
 
 
@@ -219,7 +243,8 @@ def test_the_deployed_runtime_composes_the_family_over_the_lifecycle_api() -> No
     asserts the call shape and lets :func:`compose_comparisons_service` decide the answer. The
     point of listing them is that a missing one is a silent ``None``: the id would simply vanish
     from a working deployment, which is exactly the failure this unit's report rules out for
-    ``progress.read``.
+    ``progress.read``. ``differences`` and ``runs`` are on the list because the deployed
+    Comparisons window reads the scenario family's own registers, not a second set it builds.
     """
 
     keywords = _compose_call_keywords(PRODUCTION)
@@ -230,7 +255,12 @@ def test_the_deployed_runtime_composes_the_family_over_the_lifecycle_api() -> No
         "lifecycle_api",
         "audit_recorder",
         "clock",
+        "differences",
+        "runs",
     }, keywords
+    sources = _compose_call_keyword_sources(PRODUCTION)
+    for name in ("differences", "runs"):
+        assert "scenario_family" in sources[name], (name, sources[name])
 
 
 def test_the_deployed_runtime_hands_one_service_to_the_window_and_the_tool() -> None:

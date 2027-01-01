@@ -1261,6 +1261,15 @@
       "event": "workflow_dispatch",
       "created_at": "2027-01-01T03:04:04Z",
       "html_url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/53079712909"
+    },
+    "52977935628": {
+      "name": "Line 5 browser witness (full-stack preview)",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "3aefe9b1c38bd8ca57aafd8c7518c2c20f1c9c1a",
+      "event": "workflow_dispatch",
+      "created_at": "2026-12-31T14:02:03Z",
+      "html_url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/52977935628"
     }
   }
 }

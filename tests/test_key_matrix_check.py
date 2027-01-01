@@ -681,7 +681,10 @@ def test_a_row_held_for_a_witness_is_held_by_the_tool_and_the_artefact(tmp_path)
     # 304449405 #2277), K026 newly blocks on the stage47 flyout read, and twelve rows leave VERIFIED for
     # BLOCKED_LETTER_COLLISION because KB-04 found that helpMatch() rule 3 matched a row's command against
     # itself whenever the row carried no command. Same figure as line5-closure-census.mjs pins.
-    assert statuses == {"VERIFIED": 91, "BLOCKED": 21, "DOCUMENTED DIVERGENCE": 24}, statuses
+    # K023's flip (RESOLVED_BY_2920) moves the tally once more: the served dissolve family answered on
+    # 3aefe9b1c, so the row leaves BLOCKED for VERIFIED and the census's blocked list loses it. Both figures
+    # move together here and in line5-closure-census.mjs, never one alone.
+    assert statuses == {"VERIFIED": 92, "BLOCKED": 20, "DOCUMENTED DIVERGENCE": 24}, statuses
 
 
 # ------------------------------------------------------------------------------ KB-05: the collision adjudication
@@ -1707,18 +1710,33 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     assert cq[7] == "6", "abbreviated against %s corpora, not the six the guard had to choose between" % cq[7]
     fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
     assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
-    # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim. The repaired
-    # ones are found by what they claim rather than by their digits, because every merge moves the file under them:
-    # 84721 added five migration lines above initialize_production_schema and took it from 2706 to 2711, so the number
-    # a landing pinned is stale the moment the next one lands. Both superseded numbers stay refused either way - a
-    # published 2670 or 2706 is a cite resting on a line it was never read from, whatever else moved.
+    # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim. The
+    # repaired ones are found by what they claim rather than by their digits, because every merge moves the
+    # file under them: 84721 added five migration lines above initialize_production_schema and took it from
+    # 2706 to 2711, and main's carry then pinned 2924 - so the number a landing pins is stale the moment the
+    # next one lands, while the claim (the boot-time schema report) is the same sentence all the way through.
+    # Every superseded number is still refused, which is what makes the text lookup the safer reading rather
+    # than a looser one: a cite that names a retired coordinate fails here even if it points at real text.
     published("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py", "initialize_production_schema",
               "basename-unique")
-    for stale_runtime in ("production_runtime.py:2670", "production_runtime.py:2706"):
-        assert not [r for r in rows if r[3].startswith(stale_runtime)], \
-            "the mis-pointed runtime cite is published again"
     published("docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md", "workspace-formats.ts", "unitLabel",
               "full-path")
+    for stale_runtime in (
+        "production_runtime.py:2670",
+        "production_runtime.py:2705",
+        "production_runtime.py:2706",
+        "production_runtime.py:2710",
+        "production_runtime.py:2711",
+        "production_runtime.py:2774",
+        "production_runtime.py:2780",
+        "production_runtime.py:2834",
+        "production_runtime.py:2841",
+        "production_runtime.py:2855",
+        "production_runtime.py:2856",
+        "production_runtime.py:2861",
+    ):
+        assert not [r for r in rows if r[3].startswith(stale_runtime)], \
+            "the mis-pointed runtime cite is published again: %s" % stale_runtime
     assert not [r for r in rows if r[3].startswith("workspace-view.ts:5448")], \
         "the dissolve cite that rested on a drifted line is back"
     published("docs/qa/CUBI_V26_LINE5_CLOSURE_2026-12-20.md", "workspace-toolbar-view.ts", "reset-rename", "full-path")

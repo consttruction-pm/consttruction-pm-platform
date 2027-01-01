@@ -428,9 +428,7 @@ def test_step_74_is_the_new_tail_and_adds_only_one_column() -> None:
     assert step.version == 74
     assert step.revision == 1
     # A landed step keeps its number, so this pack owns the slot it arrived in and
-    # the rule that the registry only grows at the tail. Step 75 grew after it, and
-    # the four AI steps (76 usage ledger, 77 pricing, 78 settlement, 79 sharing) behind
-    # that — which is why this leg claims the slot rather than the distance to the tail.
+    # the rule that the registry only grows at the tail. Steps 75 to 80 grew after it.
     assert PRODUCTION_STEPS[73] is step
     assert PRODUCTION_STEPS[-1].version >= step.version
     assert step.run is migrations_module._initialize_website_scheme_elements

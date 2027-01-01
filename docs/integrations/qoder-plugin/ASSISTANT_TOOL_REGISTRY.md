@@ -557,9 +557,9 @@ carries, their side effects `_SIDE_EFFECT_MAP[action]` in
 [qoder_capability_registration.py:32](file:///D:/CUBI/Documents/GitHub/consttruction-pm-platform/src/construction_pm/qoder_capability_registration.py#L32)
 — the same three sources the Gateway reads, so the row cannot disagree with the contract. Two of the
 five are worth naming: `resource.check_availability` is a read that the canonical map grants at
-`project.write`, and `scenario.simulate_impact` is registered by the preview runtime only — the
-deployed composition passes no `scenario_simulation`, so a Qoder session and the deployment cannot see
-it at all (gap 6).
+`project.write`, and `scenario.simulate_impact` is registered by the deployed composition too, over
+the same scenario family the reflection dialogs mount on (#2933); a connector session still gets no
+answer from it, because `GatewayPrincipal` carries no product session (gap 6).
 
 `project.data_date.update` is mapped to `project.schedule`, not `project.write`, because it goes
 through `P6ScheduleSnapshotPublicationAPI.save_settings`, whose own minimum is `project.schedule`;
@@ -1493,7 +1493,9 @@ would hold. Baseline on the merged tree is 34 passed.
    families each surface carries, not whether the deployment can answer them: a Form Builder tool is
    reachable from Qoder but not from the CUBI chatroom preview, and a schedule tool is the other way
    round; `project.comparison` is connector-only, and `project.plan.create`,
-   `scenario.simulate_impact` and `scenario.read_reflection` are preview-only. The `document.*` family, `audit.read` and the
+   `scenario.simulate_impact` and `scenario.read_reflection` were preview-only until #2933 composed
+   both over the mounted family, so the deployment registers them and only a connector session
+   still gets no answer. The `document.*` family, `audit.read` and the
    `knowledge.*` family are the exception on both sides: they are composed by preview, connector and
    production alike. The progress pair is an exception of the opposite kind — absent from the
    connector, present on preview, and split by engine on the deployment (`tracking.read` yes,

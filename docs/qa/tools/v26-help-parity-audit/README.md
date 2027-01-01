@@ -81,7 +81,7 @@ KEY_ENT_REGISTER=$F node key-enterprise-absence-audit.mjs --check   # a candidat
 KEY_ENT_OUT_DIR=$TMP node key-enterprise-absence-audit.mjs         # emit the table outside the checkout
 KEY_ENT_EVIDENCE=$DIR node key-enterprise-absence-audit.mjs        # re-aim at a byte copy of the stage root (controls)
 
-# KB-07: whether a reader can open each commit the register names
+# KB-07/KB-08: whether a reader can open each commit the register names
 node key-head-claims.mjs --emit                # derive key-head-claims.tsv from the register, the run map and git
 node key-head-claims.mjs --check               # the table matches, and no published cite is a dead commit
 KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check    # 12 planted cites in one register, written outside the checkout
@@ -531,10 +531,10 @@ artifact.
   coordinates in the register, the admin closure and the toolbar note resolved to a live line and still aimed elsewhere
   (and two more in the admin gap note's copy of the same passage); each was repaired by reading the target, and the
   repaired forms are what publish now - the advisory lock at
-  `src/construction_pm/deployment/production_runtime.py:2711`, the website privilege at
+  `src/construction_pm/deployment/production_runtime.py:2924`, the website privilege at
   `src/construction_pm/project_website.py:70`, the Web-site publication step at
   `docs/reference/help/engineering-v26/pages.txt:22841`, the migration at
-  `src/construction_pm/deployment/migrations.py:1791`, the
+  `src/construction_pm/deployment/migrations.py:1820`, the
   persistence defaults at `src/construction_pm/administration_persistence.py:735`, `renderUsers` at
   `apps/web/src/workspace-administration.ts:6944`, `set_modules` at `src/construction_pm/user_directory.py:1080`, the
   unit-label pair at `apps/web/src/workspace-formats.ts:127-130` and `apps/web/src/workspace-view.ts:7718`, the composer
@@ -564,6 +564,55 @@ artifact.
 * Both scopes need only the working tree, so neither takes a `fetch-depth: 1` skip. Measured on this branch:
   `--check` (both scopes) 19 s, `--md --check` 12 s, the 17-plant `KEY_PATH_CONTROL=1` pass 71 s, all green.
 
+## KB-08: the table has to describe the repository, not the clone it was derived in
+
+* The defect, measured rather than argued: three of KB-07's columns were answers about the *running machine*.
+  Containment asked `git branch -r --contains`, which walks every remote namespace a host carries - so a laptop
+  holding `gh/pr2933`, `linetip/main` and a `pref-next` path remote answered differently from a CI checkout holding
+  only `origin/*`, and one branch-shaped token re-grouped ~30 rows into `TABLE_STALE` (30 rows on line 3's host,
+  29 here). `kind` was chosen from what the clone could open (`commit-ref` existed only to record a fetch state) and
+  `harness_drift` from what it could compare (`unknown-absent` covered both "not fetched" and "not in the
+  repository", two very different facts). "On main" was `rev-list HEAD`, which on a feature checkout overstates
+  reachability. Worst of the lot, a clone whose batch update-ref had seeded no refs printed 56 false
+  `HEAD_WITNESS_UNLOCATABLE` refusals (2026-12-29), and the `line5/func01-dissolve-route` row of 2026-12-31 turned on
+  which branches the machine happened to hold.
+* What the derivation reads now: the upstream namespace is picked once (`origin` first, else a namespace carrying its
+  own `HEAD` symref, else the widest), the trunk is that namespace's `main`/`master` - printed on every pass as
+  `HEADCHECK trunk origin/main d882de7fb; refs refs/remotes/origin` - and containment is asked under that namespace
+  alone with `for-each-ref --contains`. If no remote namespace exists the trunk falls back to the checkout's `main`
+  and the line says so. `kind` now states what the register *claims*: a booked run's head is a `commit` whether or not
+  this clone holds its object, because the booking is committed data every reader gets. `harness_drift` splits the
+  machine fact (`unopenable`) from the repository facts (`not-on-trunk`, `not-at-cite`) and is measured against the
+  trunk's copy, since the sentence the column supports is "differs from main's". Rows are sorted token-first, because
+  a kind-first key turned one changed column into thirty lines of diff.
+* The certainty gate is the other half: when a clone cannot open an object a verdict rests on - a commit-shaped cite
+  whose cell names a harness file, the head of a run the register cites by id, or a booked head the unlocatable
+  accusation needs - one `HEADCHECK NOTE` names the objects and nothing is derived, table or re-emit alike. The
+  `HEAD_WITNESS_UNLOCATABLE` accusation in particular is withheld unless *every* booked head in the map is openable
+  here, because "no branch, no run, nothing carries this" is a claim about the whole graph and one unfetched head
+  makes it unprovable - which is the exact shape of the 56 false refusals above.
+* The re-emit this landed with was measured, not assumed: on a fat clone the derivation differs from the committed
+  table in exactly 8 `ref_names` cells losing their `origin/` prefix (16 lines of a CR-normalised sorted diff; every
+  other row byte-identical) and in row order. 53 tokens, states `{main:20, origin-branch:8, run-booked:2,
+  run-ancestor:1}`, verdicts `ACCEPTED:53`, refused=0 - so no live verdict moved; only the words answering "where"
+  and "relative to what".
+* `tests/test_key_head_clone_independence.py` carries the seven legs this needs, each in a temporary repository driven
+  through `KEY_HEAD_REPO`/`KEY_HEAD_MATRIX`/`KEY_HEAD_RUNMAP`/`KEY_HEAD_OUT` (7 passed in 142 s): a second and third
+  remote namespace plus a local branch cannot move one byte of the derivation; with `HEAD` on a feature tip, an
+  authority cite that only that feature carries is `HEAD_AUTHORITY_NOT_ON_MAIN` and clears the moment `origin/main`
+  carries it - the proof the 12-plant control cannot give, since there trunk and checkout are one commit; an
+  unopenable booked head withholds the unlocatable accusation behind one NOTE and flushes it once the map is
+  complete; a booked run head publishes `commit`/`run-booked` with `commit-ref` gone from the vocabulary; harness
+  drift reads `executable-moved` while the checkout *is* the drifted commit (a HEAD-relative comparison would print
+  `same`); and the committed table itself is pinned to the vocabulary - token-first order, namespace-relative
+  `ref_names`, no `commit-ref`, no `unknown-absent`.
+* The drift leg found a real defect on its first run, the same disease one level down: `HARNESS_PATH` is a `/g`
+  regex asked both `.test()` (which advances `lastIndex`) and `.matchAll()` (which clones the regex *from* that
+  index), so whichever cell a `.test()` visited last decided whether the next `matchAll` could see a harness path at
+  the start of its cell - one planted row published `-` in `harness_drift` instead of `executable-moved` purely from
+  cell order. The stateless twin `HARNESS_NAME` answers the yes/no question now; measured before and after on the
+  same planted repository.
+
 ## Known instrument limits (recorded, not hidden)
 
 * Two halves of KB-07's head legs cannot run in CI either, and skip by name: head states are git facts, so on a
@@ -572,9 +621,11 @@ artifact.
   plus `test_the_head_guard_refuses_a_cite_the_reader_cannot_open` skip on the helper
   `test_a_probed_head_must_be_recorded_by_an_artifact_or_resolved_by_git` already uses. The plants need history too:
   they hang commits off HEAD's tree, which a one-commit clone cannot see either way. Both legs are measured in a full
-  clone (`--check` 13 s, `KEY_HEAD_CONTROL=1` 41 s, 12/12 plants as claimed). `origin-branch` is also only as
-  durable as the branch that holds it - `ref_names` is published for that reason, and a force-push or delete on e.g.
-  `origin/line5/k098-k101-register-2026-12-11` turns those cells' cites red rather than silently re-labelling them.
+  clone (`--check` 13 s, `KEY_HEAD_CONTROL=1` 41 s, 12/12 plants as claimed). KB-08's seven legs have no such
+  excuse and say so: they build their own repositories, so a one-commit CI checkout runs them for real.
+  `origin-branch` is also only as durable as the branch that holds it - `ref_names` is published for that reason,
+  namespace-relative (`line5/k098-k101-register-2026-12-11`, not `origin/...`), and a force-push or delete of that
+  branch under the upstream turns those cells' cites red rather than silently re-labelling them.
 * Two halves of KB-06's adjudication legs cannot run in CI at all, and say so instead of passing quietly:
   `actions/checkout` defaults to `fetch-depth: 1`, where `git cat-file -e 8235b8af2^{commit}` answers 128 and
   `git log -S` returns an empty success (KB-02 measured that shape on run 51929614526). So

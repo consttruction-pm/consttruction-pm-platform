@@ -117,6 +117,36 @@ def _cost_assignment(
     )
 
 
+def cost_inputs_resolver_from(
+    rate_repository: P6ResourceRateRepository,
+    assignment_repository: P6ResourceAssignmentRepository,
+    transaction_manager: object,
+) -> object:
+    """Bind the persisted facts into the provider's cost-inputs seam.
+
+    The evaluator must never read a repository, and the provider demands the inputs
+    before it computes: a snapshot that asks for post-leveling cost recalculation
+    gets its assignments and effective rates from here or the request is refused
+    with the provider's own code. A project whose facts price nothing has no costs
+    to prove, which answers ``None`` -- the same honest shape as no seam at all --
+    rather than an assignment priced at an assumed zero.
+    """
+
+    service = P6ResourceLevelingCostService(
+        rate_repository, assignment_repository, transaction_manager
+    )
+
+    def resolve(snapshot, calculation_context, auth_context):
+        try:
+            return service.build(snapshot.scope)
+        except P6ResourceLevelingCostError as exc:
+            if str(exc) == "LEVELING_COST_INPUTS_EMPTY":
+                return None
+            raise
+
+    return resolve
+
+
 def resource_rates_for(
     records: tuple[P6ResourceRateRecord, ...],
     resource_id: str,
@@ -135,5 +165,6 @@ def resource_rates_for(
 __all__ = [
     "P6ResourceLevelingCostError",
     "P6ResourceLevelingCostService",
+    "cost_inputs_resolver_from",
     "resource_rates_for",
 ]
