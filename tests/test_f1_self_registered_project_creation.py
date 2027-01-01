@@ -534,16 +534,18 @@ class _Recorder:
         return "\n".join(self.statements)
 
 
-def test_step_75_is_landed_and_newer_steps_may_follow_it():
+def test_step_75_holds_its_slot_and_holds_one_column():
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 75
     assert step.revision == 1
     assert step.run is _initialize_identity_self_registered_column
-    # The registry grows at the tail, so this step keeps its number and its
-    # position while newer steps land after it (76: the resource-assignment
-    # progress columns).
+    # A landed step keeps its number, so this pack owns the slot it arrived in. The four
+    # AI steps (76 usage ledger, 77 pricing, 78 settlement, 79 sharing) were written
+    # against a registry that ended at 74, so they grew behind this one instead of
+    # colliding with it — which is why the claim is the slot and not the tail.
+    assert PRODUCTION_STEPS[74] is step
     assert PRODUCTION_STEPS[-1].version > step.version
     # The registry stays contiguous and a landed step never moves.
     assert [entry.version for entry in PRODUCTION_STEPS] == list(

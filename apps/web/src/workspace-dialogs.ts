@@ -1730,7 +1730,7 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
             <td class="cp-num">${row.count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</td>
             <td class="cp-num">${esc(formatScheduleCheckPercent(row.percent, locale))}</td>
             <td class="cp-num">${esc(formatScheduleCheckPercent(row.targetPercent, locale))}</td>
-            <td>${esc(t(locale, row.status === "pass" ? "Pass" : row.status === "fail" ? "Fail" : "Not checked", row.status === "pass" ? "قبول" : row.status === "fail" ? "رد" : "بررسی نشد"))}</td>
+            <td${row.notRunReason ? ` title="${esc(row.notRunReason)}"` : ""}>${esc(t(locale, row.status === "pass" ? "Pass" : row.status === "fail" ? "Fail" : "Not checked", row.status === "pass" ? "قبول" : row.status === "fail" ? "رد" : "بررسی نشد"))}${row.notRunReason ? ` <span class="cp-muted">${esc(row.notRunReason)}</span>` : ""}</td>
           </tr>`,
         )
         .join("")
@@ -1798,7 +1798,7 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
       </fieldset>
       <fieldset class="cp-dialog-group">
         <legend>${esc(t(locale, "Not offered", "ارائه نمی‌شود"))}</legend>
-        ${SCHEDULE_CHECK_UNEVALUATED.map((entry) => `<p class="cp-dialog-note">${esc(t(locale, entry.en, entry.fa))}</p>`).join("")}
+        ${SCHEDULE_CHECK_UNEVALUATED.map((entry) => `<p class="cp-dialog-note" data-schedule-check-unevaluated="${esc(entry.id)}">${esc(t(locale, entry.en, entry.fa))}</p>`).join("")}
         <p class="cp-dialog-note">${esc(t(locale, "These Help analyses have no rule in the schedule engine yet, so they are listed rather than shown as empty checkboxes an operator could believe are running.", "این تحلیل‌های Help هنوز قاعده‌ای در موتور زمان‌بندی ندارند، بنابراین فهرست می‌شوند نه اینکه به‌شکل چک‌باکس خالی نمایش داده شوند تا کاربر تصور کند در حال اجراست."))}</p>
       </fieldset>`,
     false,

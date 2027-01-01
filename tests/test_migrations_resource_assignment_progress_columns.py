@@ -1,4 +1,4 @@
-"""Step 76 gives an already-deployed database the resource-assignment columns.
+"""Step 80 gives an already-deployed database the resource-assignment columns.
 
 F-8, measured by line 4 on the canonical Postgres runtime: ``POST
 /api/projects/<pid>/p6/schedule/snapshots`` answered a bare ``500 INTERNAL_ERROR``
@@ -38,7 +38,7 @@ from tests.test_migrations_financial_periods import (
 )
 
 _STEP_NAME = "resource-assignment-progress-columns"
-_STEP_VERSION = 76
+_STEP_VERSION = 80
 
 # The columns the stores gained after step 14 recorded its run.
 _PERIOD_COLUMNS = (
@@ -97,7 +97,7 @@ def test_the_step_is_registered_once_as_the_current_version() -> None:
     assert step.run is _initialize_resource_assignment_progress_columns
     assert len(PRODUCTION_STEPS) == _STEP_VERSION
     # Appended at the tail: step 75 stays the identity column it is.
-    assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "identity-self-registered-account"
+    assert PRODUCTION_STEPS[_STEP_VERSION - 2].name == "ai-credit-sharing"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )

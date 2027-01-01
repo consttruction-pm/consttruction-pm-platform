@@ -159,7 +159,7 @@ def test_the_register_holds_its_slot_behind_the_job_service_head() -> None:
     assert PRODUCTION_STEPS[63].version == 64
     assert PRODUCTION_STEPS[63].name == "drift-settlement-register"
     assert PRODUCTION_STEPS[63].revision == 1
-    assert PRODUCTION_STEPS[-1].version == 76
+    assert PRODUCTION_STEPS[-1].version == 80
     assert PRODUCTION_STEPS[-1].name == "resource-assignment-progress-columns"
     assert [step.version for step in PRODUCTION_STEPS] == list(range(1, len(PRODUCTION_STEPS) + 1))
     assert PRODUCTION_STEPS[63].revision == 1

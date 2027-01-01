@@ -2279,7 +2279,7 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       modes[id] = mod.environmentDataMode(id);
     }
     const surfaces = {};
-    for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs", "summary"]) {
+    for (const tab of ["resources", "activities", "wbs", "gantt", "relationships", "costs", "progress", "summary"]) {
       surfaces["engineering:" + tab] = mod.surfaceMode("engineering", tab);
     }
     return {
@@ -2296,9 +2296,9 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
   })()`, { awaitPromise: true });
   assert(
     JSON.stringify(lastBound.bound)
-      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships"]),
-    "the browser's own bound list must be the five visual environments plus the five tab ids the register, "
-      + "the schedule, the hierarchy, the track and the logic add: " + JSON.stringify(lastBound.bound),
+      === JSON.stringify(["enterprise", "scenario", "reports", "assistant", "workbench", "resources", "activities", "wbs", "gantt", "relationships", "costs"]),
+    "the browser's own bound list must be the five visual environments plus the six tab ids the register, "
+      + "the schedule, the hierarchy, the track, the logic and the cost family add: " + JSON.stringify(lastBound.bound),
   );
   for (const id of lastBound.bound) {
     assert(
@@ -2306,21 +2306,22 @@ async function runIdentityEnterpriseJourney(page, baseUrl) {
       `${id} must answer the live mode from the served module: ` + JSON.stringify(lastBound.modes),
     );
   }
-  // The sixth through tenth ids are a register's, a schedule's, a hierarchy's, a track's and a logic table's
-  // rather than a studio's, so the list above is only honest if the environment that renders them still answers
-  // the sample set and only those five tabs inside it do not; the served module is where that rule lives.
+  // The sixth through eleventh ids are a register's, a schedule's, a hierarchy's, a track's, a logic table's
+  // and a cost family's rather than a studio's, so the list above is only honest if the environment that
+  // renders them still answers the sample set and only those six tabs inside it do not; the module holds it.
   assert(
     lastBound.modes.engineering === lastBound.mode_sample,
-    "engineering must stay the sample environment after the register, schedule, hierarchy, track and logic are bound: " + JSON.stringify(lastBound.modes),
+    "engineering must stay the sample environment after the register, schedule, hierarchy, track, logic and costs are bound: " + JSON.stringify(lastBound.modes),
   );
   assert(
     lastBound.surfaces["engineering:resources"] === lastBound.mode_live
       && lastBound.surfaces["engineering:activities"] === lastBound.mode_live
       && lastBound.surfaces["engineering:wbs"] === lastBound.mode_live
       && lastBound.surfaces["engineering:gantt"] === lastBound.mode_live && lastBound.surfaces["engineering:relationships"] === lastBound.mode_live
-      && lastBound.surfaces["engineering:costs"] === lastBound.mode_sample
+      && lastBound.surfaces["engineering:costs"] === lastBound.mode_live
+      && lastBound.surfaces["engineering:progress"] === lastBound.mode_sample
       && lastBound.surfaces["engineering:summary"] === lastBound.mode_sample,
-    "only the five bound tabs may claim a live read inside the sample environment, and costs may not: "
+    "only the six bound tabs may claim a live read inside the sample environment, and progress may not: "
       + JSON.stringify(lastBound.surfaces),
   );
   assert(
@@ -10143,11 +10144,17 @@ async function main() {
         severity: row.dataset.checkSeverity,
         count: Number(row.dataset.checkCount),
       }));
+      // An analysis the engine declared but could not run leaves the rule table and appears
+      // here instead, so it can never be mistaken for a zero-count clean condition.
+      const notRun = Array.from(section?.querySelectorAll("li[data-check-not-run]") ?? []).map((item) => ({
+        rule: item.dataset.checkNotRun,
+        reason: item.textContent.trim(),
+      }));
       const constraints = Array.from(section?.querySelectorAll('[data-check-finding][data-check-rule="ACTIVITY_CONSTRAINT"]') ?? []).map((item) => item.textContent.trim());
-      return { rules, constraints, total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1) };
+      return { rules, notRun, constraints, total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1) };
     })()`);
     assert(
-      checkWhileConstrained.rules.length === 6 &&
+      checkWhileConstrained.rules.length + checkWhileConstrained.notRun.length === 13 &&
         checkWhileConstrained.total === checkWhileConstrained.rules.reduce((sum, rule) => sum + rule.count, 0) &&
         checkWhileConstrained.constraints.some((text) => text.includes("A140")),
       "the schedule check must list every condition and reflect the stored constraint without rewriting the schedule: " + JSON.stringify(checkWhileConstrained),
@@ -10184,6 +10191,10 @@ async function main() {
         severity: row.dataset.checkSeverity,
         count: Number(row.dataset.checkCount),
       }));
+      const notRun = Array.from(section?.querySelectorAll("li[data-check-not-run]") ?? []).map((item) => ({
+        rule: item.dataset.checkNotRun,
+        reason: item.textContent.trim(),
+      }));
       const findings = Array.from(section?.querySelectorAll("[data-check-finding]") ?? []).map((item) => ({
         rule: item.dataset.checkRule,
         severity: item.dataset.checkSeverity,
@@ -10191,6 +10202,7 @@ async function main() {
       }));
       return {
         rules,
+        notRun,
         findings,
         total: Number(section?.querySelector("[data-check-total]")?.dataset.checkTotal ?? -1),
         openStartA100: findings.some((item) => item.rule === "OPEN_START" && item.text.includes("A100")),
@@ -10199,7 +10211,7 @@ async function main() {
       };
     })()`);
     assert(
-      scheduleCheck.rules.length === 6 &&
+      scheduleCheck.rules.length + scheduleCheck.notRun.length === 13 &&
         scheduleCheck.total === scheduleCheck.rules.reduce((sum, rule) => sum + rule.count, 0) &&
         scheduleCheck.rules.find((rule) => rule.rule === "NEGATIVE_LAG")?.count === 0 &&
         scheduleCheck.openStartA100 &&
@@ -10216,6 +10228,7 @@ async function main() {
     );
     EVIDENCE.schedule_check = {
       rules: scheduleCheck.rules,
+      not_run: scheduleCheck.notRun,
       total: scheduleCheck.total,
       open_start: "A100",
       open_finish: "A210",
@@ -10225,6 +10238,7 @@ async function main() {
     };
     record("schedule check lists conditions, counts and drills through to an activity", {
       rules: scheduleCheck.rules.length,
+      not_run: scheduleCheck.notRun.map((entry) => entry.rule),
       total: scheduleCheck.total,
       drilled_through: "A100",
     });
