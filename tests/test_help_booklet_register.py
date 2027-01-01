@@ -223,7 +223,7 @@ def test_the_fourteen_ranges_beyond_the_scenario_booklet_all_name_the_reference_
     unique = {(c.rel, c.line, c.page, c.page_to) for c in code if hb.pair_booklet(eng, c.page, c.page_to) == 187}
     ambiguous = [c for c in code if hb.pair_booklet(eng, c.page, c.page_to) is None
                  and set(eng.footer_series(c.page)) & set(eng.footer_series(c.page_to))]
-    assert len(code) == 37
+    assert len(code) == 38
     assert beyond == unique
     assert len(beyond) == 14
     assert len(ambiguous) == 23
