@@ -257,3 +257,31 @@ test("writer mode creates a labelled snapshot and administrator mode restores it
   assert.match(host.innerHTML, /data-backup-restore-summary[^>]*data-created="2"[^>]*data-updated="1"/);
   assert.match(host.innerHTML, /RSR-1/);
 });
+
+test("F-17: the snapshot register surfaces who captured each backup", async () => {
+  const crafted = { ...snapshot, actor_id: "a<b>&c" };
+  const stub = transport((call) => {
+    if (call.method === "POST" && call.path === BASE) return { ok: true, data: { ...crafted, replayed: false } };
+    if (call.path.endsWith("/restores")) return { ok: true, data: { contract_version: BACKUP_API_VERSION, runs: [] } };
+    return { ok: true, data: { contract_version: BACKUP_API_VERSION, snapshots: [crafted] } };
+  });
+
+  const { host } = mountHost();
+  mountWorkspaceBackupPage(host, { transport: stub.transport, context, locale: "en", canWrite: false, canRestore: false });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.match(host.innerHTML, /data-backup-snapshot-row[^>]*data-snapshot-id="BKP-1"/);
+  assert.match(host.innerHTML, /<th>Actor<\/th>/);
+  assert.match(
+    host.innerHTML,
+    /data-backup-snapshot-actor>a&lt;b&gt;&amp;c<\/td>/,
+    "the stored actor id is surfaced verbatim and escaped, never injected",
+  );
+  assert.doesNotMatch(host.innerHTML, /<td data-backup-snapshot-actor><script>/);
+  assert.doesNotMatch(host.innerHTML, /Oracle|Primavera|\bP6\b|https?:\/\//i);
+
+  const fa = mountHost();
+  mountWorkspaceBackupPage(fa.host, { transport: stub.transport, context, locale: "fa", canWrite: false, canRestore: false });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.match(fa.host.innerHTML, /<th>کاربر<\/th>/);
+});
