@@ -115,7 +115,8 @@ def outcome(tool_calls=(), text="", model_id="MiniMax-M4"):
 
 
 def build(script=(), *, session="session-admin", extra_adapters=None, no_service=False,
-          no_adapters=False, env_keys=None, default_provider=None, write_executor=None):
+          no_adapters=False, env_keys=None, default_provider=None, write_executor=None,
+          entitlements=None):
     api = ProjectLifecycleAPI(ProjectLifecycleService(Sessions(session), Projects(), default_project_policy()))
     conn = sqlite3.connect(":memory:")
     store = SQLiteAIActionRuntimeStore(conn)
@@ -190,6 +191,7 @@ def build(script=(), *, session="session-admin", extra_adapters=None, no_service
         ai_action_runtime=runtime,
         ai_assistant_orchestrator=AIAssistantTurnOrchestrator(action_runtime=runtime),
         ai_provider_service=service,
+        ai_usage_entitlements=entitlements,
     )
     return routes, conn, store, a1, runtime, service
 

@@ -1707,12 +1707,16 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     assert cq[7] == "6", "abbreviated against %s corpora, not the six the guard had to choose between" % cq[7]
     fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
     assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
-    # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim. The superseded
-    # forms stay refused; the repaired ones are found by what they claim, because the merge moved the file under them.
+    # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim. The repaired
+    # ones are found by what they claim rather than by their digits, because every merge moves the file under them:
+    # 84721 added five migration lines above initialize_production_schema and took it from 2706 to 2711, so the number
+    # a landing pinned is stale the moment the next one lands. Both superseded numbers stay refused either way - a
+    # published 2670 or 2706 is a cite resting on a line it was never read from, whatever else moved.
     published("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py", "initialize_production_schema",
               "basename-unique")
-    assert not [r for r in rows if r[3].startswith("production_runtime.py:2670")], \
-        "the mis-pointed runtime cite is published again"
+    for stale_runtime in ("production_runtime.py:2670", "production_runtime.py:2706"):
+        assert not [r for r in rows if r[3].startswith(stale_runtime)], \
+            "the mis-pointed runtime cite is published again"
     published("docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md", "workspace-formats.ts", "unitLabel",
               "full-path")
     assert not [r for r in rows if r[3].startswith("workspace-view.ts:5448")], \

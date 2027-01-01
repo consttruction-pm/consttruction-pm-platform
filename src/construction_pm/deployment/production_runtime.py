@@ -124,6 +124,7 @@ from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..ai_gateway_persistence import PostgresAIGatewayStore
+from ..ai_usage_ledger import PostgresUsageLedger
 from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
 from ..qoder_capability_registration import (
     register_qoder_agent_capabilities,
@@ -2388,6 +2389,10 @@ class ProductionRuntime:
         mcp_project_selection = PostgresMCPProjectSelectionStore(connection)
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
+            # Mission 83419 WP-A: durable AI usage accounting on this very
+            # connection — the ai_usage_ledger relation is created by
+            # migration step 75, constructed here, never DDL'd at boot.
+            ai_usage_ledger=PostgresUsageLedger(connection),
             # One Comparisons service for both surfaces: this mount and the assistant tool above.
             # ``None`` on the Postgres deployment, where neither is mounted.
             comparisons_service=ai_comparisons_service,
