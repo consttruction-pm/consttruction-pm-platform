@@ -1,13 +1,12 @@
 token	kind	roles	state	ref_count	ref_names	booked_runs	harness_drift	cells	rows	verdict
 0186e7a25	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K130	ACCEPTED
 03d2ccd31	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K106	ACCEPTED
-06a059e97	commit	witness-head	origin-branch	1	origin/tools/tools-002-auto-reorg	-	-	2	ENG-KEY-K134	ACCEPTED
+06a059e97	commit	witness-head	origin-branch	1	origin/tools/tools-002-auto-reorg	-	-	1	ENG-KEY-K134	ACCEPTED
 0fd7cbd03	commit	witness-head	origin-branch	1	origin/line5/k104-k105-publish-layouts-2026-12-11	-	-	2	ENG-KEY-K104,ENG-KEY-K105	ACCEPTED
 155118944	commit	authority	main	-	-	51504215755	-	1	ENG-KEY-K037	ACCEPTED
 18f32bd14	commit	authority	main	-	-	-	-	1	ENG-KEY-K037	ACCEPTED
 19dfd040b	commit	witness-head	main	-	-	-	-	145	ENG-KEY-K001,ENG-KEY-K002,ENG-KEY-K003,ENG-KEY-K006+103	ACCEPTED
 20822fcde	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K023	ACCEPTED
-2188ba077	commit	witness-head	main	-	-	-	-	1	ENG-KEY-K134	ACCEPTED
 25eedc3e9	commit	witness-head	origin-branch	1	origin/feat/eng-cb24-route-mount	-	-	1	ENG-KEY-K023	ACCEPTED
 304449405	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K107	ACCEPTED
 36cb5372b	commit	authority,witness-head	main	-	-	-	-	1	ENG-KEY-K094	ACCEPTED
