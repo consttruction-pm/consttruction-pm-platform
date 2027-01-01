@@ -24,7 +24,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { artifactsDir, gitHead, launchChrome, Page } from "./preview-e2e.mjs";
+import { artifactsDir, gitHead, launchChrome, Page, waitForHttp } from "./preview-e2e.mjs";
 import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 const CAL_READ_CONTRACT = "p6-calendar-read-api.v1";
@@ -153,8 +153,13 @@ async function main() {
   let witness = null;
   let chrome = null;
   try {
-    witness = await ensurePreview(process.env.CUBI_PREVIEW_URL || null, (line) => log(`PROBE ${line}`));
+    witness = await ensurePreview(baseUrl, log);
     baseUrl = witness.baseUrl;
+    // The boot's own health read, kept as a precondition rather than a scenario: everything below witnesses a
+    // served runtime, so a preview that came up unhealthy is this run's death, not a leg about the product. The
+    // throw lands in the catch that stamps the report, so the artifact publishes the death and stays red.
+    const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+    if (health.status !== "ok" && health.status !== 200) throw new Error(`preview health answered ${health.status}`);
     chrome = await launchChrome();
     const page = new Page(chrome.cdp);
     await page.initialize();
