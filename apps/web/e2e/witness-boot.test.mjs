@@ -1005,6 +1005,10 @@ const ABORT_IN_SCENARIOS = [
   "backup-v26",
   "context-menus-v26",
   "cost-capture-v26",
+  // Added by the §6 dissolve harness #2930 landed after WT-002: dissolve-v26.mjs is byte-pinned
+  // (tests/test_dissolve_register_booking.py:235), so its record push is debt this census records rather than
+  // edits this unit may make to the harness. The list still only shrinks for every harness this unit can touch.
+  "dissolve-v26",
   "edit-find-v26",
   "edit-replace-v26",
   "exchange-v26",
