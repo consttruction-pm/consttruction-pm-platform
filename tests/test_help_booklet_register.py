@@ -226,7 +226,7 @@ def test_the_fourteen_ranges_beyond_the_scenario_booklet_all_name_the_reference_
     assert len(code) == 38
     assert beyond == unique
     assert len(beyond) == 14
-    assert len(ambiguous) == 23
+    assert len(ambiguous) == 24
     # the refusal must be measurable, not rhetorical: a page the whole sheet agrees on is still no identification
     assert hb.pair_booklet(eng, 19, 20) is None and len(eng.footer_series(19)) > 1
 

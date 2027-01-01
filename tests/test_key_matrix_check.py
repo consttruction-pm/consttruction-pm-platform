@@ -1680,6 +1680,7 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
         "production_runtime.py:2670",
         "production_runtime.py:2705",
         "production_runtime.py:2706",
+        "production_runtime.py:2710",
         "production_runtime.py:2711",
         "production_runtime.py:2780",
         "production_runtime.py:2834",
