@@ -52,12 +52,26 @@
  * Limits, stated rather than hidden. Every judgment needs objects and refs, so on a fetch-depth 1 checkout - what
  * ci.yml and line5-key-matrix-repro.yml give - the tool prints a NOTE and returns 0 instead of accusing 19
  * reachable commits of being absent; tests/test_key_matrix_check.py skips on the condition its provenance legs
- * already use, and the judgment runs on a full clone. And origin-branch is only as durable as the branch: a
- * force-push (line3/pub001d-scheme-elements moved while this unit was being scoped) or a delete turns that token
- * into no-ref and the pin red, which is why ref_names is published and not a bare count.
+ * already use, and the judgment runs on a full clone. And a branch is only as durable as the branch: a force-push
+ * (line3/pub001d-scheme-elements moved while this unit was being scoped) or a delete turns that token into no-ref
+ * and the pin red, which is why ref_names is published and not a bare count.
  *
- *   node key-head-claims.mjs --emit    write the derived table
+ * What KB-08 took back out of that list. KB-07 published three facts about the *running clone*, so the same
+ * register certified differently on two machines and `--check` - which demands byte identity - went red where
+ * nothing in the repository had moved: the ref inventory came from `git branch -r --contains` (every remote
+ * namespace the host had ever fetched: measured 2027-01-01, origin plus gh, pref-next, pr, linetip), `kind` came
+ * from whether the object happened to be openable (commit vs commit-ref), `harness_drift` likewise
+ * (same vs unknown-absent), and "is this main's history" came from `rev-list HEAD` - which on a branch checkout
+ * includes the branch. Those four are now answered from the trunk, from the upstream's own branch namespace, and
+ * from the committed run map; the row order keys on the token rather than on a column that could flip. What a
+ * clone still cannot do is certify from objects it does not hold, so that case is stated instead of published:
+ * when a commit-shaped cite needs opening for its harness column, or a run the register names is unfetchable
+ * here, the tool prints `HEADCHECK NOTE` naming those objects, returns 0 from `--check` without a verdict, and
+ * returns 1 from `--emit` so a thin clone cannot write its own blindness into the table.
+ *
+ *   node key-head-claims.mjs --emit    write the derived table (refused from a clone that cannot see the objects)
  *   node key-head-claims.mjs --check   refuse unless the committed table is byte-identical to the derivation
+ *   KEY_HEAD_REPO=<path>               derive against another checkout (the planted-register controls use it)
  *   KEY_HEAD_CONTROL=1 node key-head-claims.mjs --check
  *                                      plant every refusal outside the checkout and prove each one bites
  */
@@ -92,10 +106,78 @@ const git = (args, stdin) => {
 const gitIn = (input, args) => {
   try { return execFileSync("git", ["-C", REPO, ...args], { encoding: "utf8", maxBuffer: 256 << 20, stdio: ["pipe", "pipe", "ignore"], input }).trim(); } catch { return null; }
 };
-/* A probe that asks whether something is true must not print the reason it is false. */
+// A probe that asks whether something is true must not print the reason it is false.
 const plain = (s) => String(s).replace(/\r\n/g, NL);
 const say = (m) => process.stdout.write(m + NL);
 const list = (set, n = 4) => { const a = [...set].sort(); return a.length <= n ? a.join(",") : a.slice(0, n).join(",") + "+" + (a.length - n); };
+
+/*
+ * KB-08: which refs, and which trunk, this derivation is allowed to consult.
+ *
+ * KB-07 asked git two questions per unresolved cite - "is this in main's history" and "which branches carry it" -
+ * and answered both from the checkout, so the table was a report about the machine running it. Measured
+ * 2026-12-29 on the host line 3 was gating with: `--check` refused with 30 TABLE_STALE lines where the committed
+ * table was byte-correct (`docs/workspace/evidence/line3-pwrc22-plain-page-count-2026-12-29/witness.md`, P12h - and
+ * deleting that machine's survey refs narrowed it to one row). The same class bit the other way on
+ * `line5/func01-dissolve-route-2026-12-30` on 2026-12-31, where a branch clone that happened to hold a booked run's
+ * object published kind=commit with drift "same" against main's commit-ref/"unknown-absent" for the same cell.
+ *
+ * So both questions are now asked of what a reader gets, not of what this laptop kept:
+ *
+ *   upstreamNamespace() - one namespace. `git branch -r` walks every remote-tracking namespace on the machine, and
+ *   a working clone accumulates them: measured 2027-01-01 on the host that derives this table, `refs/remotes` holds
+ *   origin (2127 branches), gh (4), pref-next (1, a *local path* remote), pr (1) and linetip (1). `155118944` -
+ *   landed, on main, and the answer to K037's dead cite - is also held by gh/pr2933, gh/pr2933merge, pr/2882/merge
+ *   and linetip/main here. A fork remote, a pull-ref mirror and a tip snapshot are not a lifeline: a reader who
+ *   clones the repository resolves branch names under the upstream, so only that namespace can say "a branch
+ *   carries it", and the published name is the branch path with the remote stripped, so a reader who called the
+ *   remote `upstream` derives the same bytes as one who called it `origin`.
+ *
+ *   resolveTrunk() - the trunk, not the checkout. `rev-list HEAD` answers "is this main's own history" with the
+ *   history of whatever is checked out, so a branch that carries a commit the trunk does not certifies its own
+ *   work as shipped: an authority cite to a branch-only commit passes on the branch, fails on main, and the table
+ *   published from the two hosts disagrees. Reachability is judged against the trunk's tip; the register text is
+ *   still read from HEAD, because the register being certified is the one this branch proposes to publish. The
+ *   trunk used is printed (`HEADCHECK trunk origin/main d882de7fb`), so a reader of a green line knows what green
+ *   was measured against.
+ */
+function upstreamNamespace() {
+  const counts = new Map();
+  for (const r of (git(["for-each-ref", "--format=%(refname)", "refs/remotes"]) ?? "").split(NL).filter(Boolean)) {
+    const ns = r.split("/")[2];
+    if (ns) counts.set(ns, (counts.get(ns) ?? 0) + 1);
+  }
+  if (!counts.size) return null;
+  if (counts.get("origin")) return "origin";
+  for (const ns of [...counts.keys()].sort()) {
+    if (git(["symbolic-ref", "--quiet", "refs/remotes/" + ns + "/HEAD"]) !== null) return ns;
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+}
+
+/** What "on main" is measured against: origin/HEAD's target, else <ns>/main, else <ns>/master, else the checkout. */
+function resolveTrunk(ns) {
+  const named = [];
+  const sym = ns ? git(["symbolic-ref", "--quiet", "refs/remotes/" + ns + "/HEAD"]) : null;
+  if (sym) named.push(sym.replace(/^refs\/remotes\//, ""));
+  for (const n of (ns ? [ns + "/main", ns + "/master"] : ["main", "master"])) named.push(n);
+  for (const n of named) {
+    const sha = git(["rev-parse", "--verify", n + "^{commit}"]);
+    if (sha) return { name: n, sha, checkout: false };
+  }
+  return { name: "HEAD", sha: git(["rev-parse", "--verify", "HEAD^{commit}"]), checkout: true };
+}
+
+/** Branch paths under the upstream that carry a commit, HEAD's own symref excluded, sorted for byte identity. */
+function containingBranches(tok) {
+  const fmt = "%(refname:lstrip=" + (NS ? 3 : 2) + ")";
+  const scope = NS ? "refs/remotes/" + NS : "refs/heads";
+  return (git(["for-each-ref", "--contains=" + tok, "--format=" + fmt, scope]) ?? "")
+    .split(NL).map((s) => s.trim()).filter((s) => s && s !== "HEAD").sort();
+}
+
+const NS = upstreamNamespace();
+const TRUNK = resolveTrunk(NS);
 
 const HEADWORD = /(?:gitHead|testedCodeSha|\bheads?\b|\bcommits?\b|\bshas?\b|\bbranch\b|\bmain\b|\bon\b|\bbase)\s*(?:[=:,]|\s+is\s+|\s+was\s+|\s+of\s+|\s+the\s+)?\s*$/i;
 const STRICT_HEAD = /(?:gitHead|testedCodeSha)\s*(?:[=:]\s*)?\s*$/i;
@@ -103,6 +185,12 @@ const FINGERPRINT = /(?:fingerprint|bundle)\s*(?:[=:]\s*)?$/i;
 const HEXISH = /\b[0-9a-f]{7,40}\b/g;
 const RUNCITE = /\bruns?\s+(\d{6,12})\b/g;
 const HARNESS_PATH = /\b(apps\/[a-z0-9-]+\/e2e\/[A-Za-z0-9._-]+\.mjs)\b/g;
+/* A stateless twin for the yes/no question. One /g regex asked both ways is a bug, not a style choice: `.test()`
+   advances `lastIndex` and `matchAll` clones the regex *from* that index, so whichever cell a `.test()` happened to
+   visit last decided whether the next `matchAll` could see a harness path at the start of its cell - the same
+   host-dependent answer this instrument exists to stop. Measured 2027-01-01: with one row naming the path before
+   "main runs <sha>", the drift column published "-" instead of the measured `executable-moved`. */
+const HARNESS_NAME = /\b(apps\/[a-z0-9-]+\/e2e\/[A-Za-z0-9._-]+\.mjs)\b/;
 const TIE_WORD = /gitHead\s*=|testedCodeSha\s*=|on the head it was dispatched|dispatched with/i;
 const PRE_WINDOW = 62;
 
@@ -145,29 +233,29 @@ function loadRuns() {
 
 /**
  * Resolve every token in a handful of git calls instead of one per occurrence. `cat-file --batch-check` turns each cite
- * into a full sha plus its type (or says it is missing); one `rev-list HEAD` answers "is this main's own history"
- * for all of them; and `rev-list` over the booked run heads answers "is this inside a booked checkout" only when
- * some token actually needs it, and `branch -r --contains` runs only for the few tokens still unresolved after
- * those two. Cost, measured on this host: the obvious form (classify each of the register's ~400 hex occurrences
+ * into a full sha plus its type (or says it is missing); one `rev-list <trunk>` answers "is this the trunk's own
+ * history" for all of them; and `rev-list` over the booked run heads answers "is this inside a booked checkout" only
+ * when some token actually needs it, and `for-each-ref --contains` runs only for the few tokens still unresolved
+ * after those two. Cost, measured on this host: the obvious form (classify each of the register's ~400 hex occurrences
  * with its own git calls) ran past 200 s per pass and a 11-plant control pass did not finish in 10 minutes, while
  * batched `--check` takes 13 s and the whole 12-plant control pass 41 s - the difference between a leg the pytest
  * battery can carry and one it cannot.
  */
 function makeResolver(runs) {
-  const mainSet = new Set((git(["rev-list", "HEAD"]) ?? "").split(NL).filter(Boolean));
+  const mainSet = new Set((git(["rev-list", TRUNK.sha ?? "HEAD"]) ?? "").split(NL).filter(Boolean));
   const bookedHeads = [...new Set([...runs.byId.values()].map((r) => String(r.head_sha ?? "")).filter((h) => h.length === 40))];
   let graph = null;
   const viaCache = new Map();
   /* One git call answers the whole "is this inside a booked checkout" question, because "--parents" returns the
-     commits and their edges together and "--not HEAD" confines the walk to what main does not already carry -
-     walking main's own history over 72 booked heads measured 40 s of output nobody reads, since anything main
-     carries resolved to state "main" before this line. "carriedBy" is then a local walk of those edges, not
-     72 git spawns, which is what took the pass from 59 s to the number the header records. */
+     commits and their edges together and "--not <trunk>" confines the walk to what the trunk does not already
+     carry - walking the trunk's own history over 72 booked heads measured 40 s of output nobody reads, since
+     anything the trunk carries resolved to state "main" before this line. "carriedBy" is then a local walk of
+     those edges, not 72 git spawns, which is what took the pass from 59 s to the number the header records. */
   const bookedGraph = () => {
     if (graph === null) {
       resolveTokens(bookedHeads);
       const present = bookedHeads.filter((h) => info.get(h)?.type === "commit");
-      const out = present.length ? (gitIn(present.join(NL) + NL, ["rev-list", "--parents", "--stdin", "--not", "HEAD"]) ?? "") : "";
+      const out = present.length ? (gitIn(present.join(NL) + NL, ["rev-list", "--parents", "--stdin", "--not", TRUNK.sha ?? "HEAD"]) ?? "") : "";
       graph = new Map();
       for (const line of out.split(NL).filter(Boolean)) { const [sha, ...ps] = line.split(" "); graph.set(sha, ps); }
       for (const h of present) if (!graph.has(h)) graph.set(h, []);
@@ -204,23 +292,21 @@ function makeResolver(runs) {
       info.set(tok, { tok, full: type === "absent" ? null : parts[0], type });
     });
   }
-  return function classify(tokens) {
+  const classify = (tokens) => {
     resolveTokens(tokens);
-    const main = new Set();
     const out = new Map();
     for (const tok of tokens) {
       const it = info.get(tok);
       const runsWith = runs.headToRuns.get(tok) || runs.headToRuns.get(String(tok).slice(0, 9));
       const bookedRuns = runsWith ? [...runsWith].sort() : [];
       if (it.type === "commit" && it.full && mainSet.has(it.full)) { out.set(tok, { state: "main", type: "commit", runs: bookedRuns, full: it.full }); continue; }
-      main.add(tok);
       if (it.type !== "commit") {
         out.set(tok, bookedRuns.length
           ? { state: "run-booked", type: it.type, runs: bookedRuns, full: null }
           : { state: it.type === "absent" ? "absent" : "object-" + it.type, type: it.type, runs: [], full: null });
         continue;
       }
-      const refs = (git(["branch", "-r", "--contains", tok]) || "").split(NL).map((s) => s.trim().replace(/^[*\s]+/, "")).filter(Boolean).sort();
+      const refs = containingBranches(tok);
       if (refs.length) { out.set(tok, { state: "origin-branch", type: "commit", runs: bookedRuns, refs, full: it.full }); continue; }
       if (bookedRuns.length) { out.set(tok, { state: "run-booked", type: "commit", runs: bookedRuns, full: it.full }); continue; }
       if (it.full && inBooked(it.full)) {
@@ -233,19 +319,34 @@ function makeResolver(runs) {
     }
     return out;
   };
+  /* "Can this clone open it" is asked on purpose: the certainty gate below needs the answer, and a clone that
+     cannot open a door the register points a reader at has no business publishing a table about it. */
+  const openable = (sha) => { if (!info.has(sha)) resolveTokens([sha]); return info.get(sha)?.type === "commit"; };
+  return { classify, openable, bookedHeads };
 }
 
-/** How a repo path differs between the cited head and main: not at all, comments only, or code. */
+/**
+ * How a repo path differs between the cited head and the trunk: not at all, comments only, or code.
+ *
+ * KB-08 split the old "unknown-absent" answer in two, because one word was covering two very different facts: "this
+ * clone cannot open the commit you cited" (a property of the machine, which the certainty gate turns into a NOTE
+ * instead of a published value) and "the file does not exist at that commit / the trunk has no such file" (a
+ * property of the repository, which is worth publishing). Comparing against the trunk rather than HEAD is the other
+ * half: the sentence this column supports is "differs from main's", so it has to be main's copy.
+ */
 const driftCache = new Map();
 function driftAt(tok, path) {
   const key = tok + "|" + path;
   if (driftCache.has(key)) return driftCache.get(key);
-  const atHead = git(["rev-parse", "--verify", "HEAD:" + path]);
+  const trunkSha = TRUNK.sha ?? "HEAD";
+  if (git(["rev-parse", "--verify", tok + "^{tree}"]) === null) return "unopenable";
+  const atTrunk = git(["rev-parse", "--verify", trunkSha + ":" + path]);
   const atTok = git(["rev-parse", "--verify", tok + ":" + path]);
-  if (atHead === null || atTok === null) return "unknown-absent";
-  if (atHead === atTok) return (driftCache.set(key, "same"), "same");
+  if (atTrunk === null) { driftCache.set(key, "not-on-trunk"); return "not-on-trunk"; }
+  if (atTok === null) { driftCache.set(key, "not-at-cite"); return "not-at-cite"; }
+  if (atTrunk === atTok) { driftCache.set(key, "same"); return "same"; }
   const body = (rev) => (git(["show", rev + ":" + path]) || "").split(NL).filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join(NL);
-  const d = body(tok) === body("HEAD") ? "comment-only" : "executable-moved";
+  const d = body(tok) === body(trunkSha) ? "comment-only" : "executable-moved";
   driftCache.set(key, d);
   return d;
 }
@@ -275,9 +376,31 @@ function derive() {
 
   /* Classify every published token in one pass: makeResolver batches "cat-file --batch-check" over its input
      list, so handing it tokens one at a time spent some 60 git spawns on a repo whose whole history is 5k commits. */
-  const classify = makeResolver(runs);
-  const known = classify([...new Set(occ.filter((o) => !o.runMention).map((o) => o.tok))]);
+  const { classify, openable, bookedHeads } = makeResolver(runs);
+  const citedToks = [...new Set(occ.filter((o) => !o.runMention).map((o) => o.tok))];
+  const known = classify(citedToks);
   const classOf = (tok) => known.get(tok) ?? classify([tok]).get(tok);
+
+  /* KB-08: what this clone has to be able to open before its answer means anything.
+     - a commit-shaped cite whose cell names a harness file: its harness_drift column is measured from that object,
+       and a clone that cannot open it would publish "unopenable" where a fuller one publishes "same" (the
+       line5/func01-dissolve-route row of 2026-12-31, from the other side);
+     - the head of any run this register cites by id: that run is the door the cell offers the reader, and the
+       run-ancestor leg walks from it.
+     Both are checked up front so the gate prints one NOTE naming the objects instead of a table of guesses. */
+  const doors = [...new Set(occ.filter((o) => o.runMention)
+    .map((o) => String(runs.byId.get(o.tok)?.head_sha ?? "")).filter((h) => h.length === 40))];
+  classify(doors);
+  const namesHarness = new Set(occ.filter((o) => !o.runMention && HARNESS_NAME.test(o.cell)).map((o) => o.tok));
+  const blindCites = citedToks.filter((t) => {
+    const c = known.get(t);
+    return Boolean(c) && c.type !== "commit" && c.runs.length && namesHarness.has(t);
+  });
+  const blindDoors = doors.filter((h) => !openable(h));
+  /* A "no branch carries it" accusation is only as wide as the walk that failed to find a carrier, so it waits
+     until every booked head in the map is known to be openable here. Anything main carries, a branch carries, or a
+     cited door carries is judged regardless: only the negative claim needs the whole map. */
+  const pendingUnlocatable = [];
 
   const rec = (tok, kind) => {
     if (!toks.has(tok)) toks.set(tok, { token: tok, kind, roles: new Set(), states: new Set(), where: new Set(), rows: new Set(), refs: new Set(), runs: new Set(), drift: new Set(), verdict: "ACCEPTED" });
@@ -300,9 +423,14 @@ function derive() {
     const isHead = STRICT_HEAD.test(o.pre);
     const isFingerprint = FINGERPRINT.test(o.pre);
     const isNumberLike = /^\d+$/.test(o.tok) && (o.tok.length >= 10 || /\bruns?\s+$/i.test(o.pre));
-    const kind = cls.type === "commit" ? "commit" : cls.runs.length ? "commit-ref"
+    /* KB-08: kind says what the register *claims*, never what this machine can open. A booked run head is a commit
+       whether or not this clone holds its object, because the booking is committed data every reader gets; the old
+       "commit-ref" kind existed only to record that the running clone had to take the map's word for it, and one
+       column mixing claim with fetch state is what reshuffled the table between hosts. */
+    const bookedCommit = cls.runs.length > 0 && (cls.type === "commit" || cls.type === "absent");
+    const kind = cls.type === "commit" || bookedCommit ? "commit"
       : isFingerprint ? "fingerprint" : isNumberLike ? "run-id" : isHead ? "not-a-commit" : "not-an-object";
-    const judged = kind === "commit" || kind === "commit-ref";
+    const judged = kind === "commit";
     const r = rec(o.tok, kind);
     r.roles.add(role); r.states.add(cls.state); r.where.add(o.id + "." + o.field); r.rows.add(o.id);
     for (const x of cls.refs ?? []) r.refs.add(x);
@@ -316,7 +444,7 @@ function derive() {
 
     if (role === "witness-head") {
       if (cls.state === "no-ref") {
-        accuse(r, "HEAD_WITNESS_UNLOCATABLE", `${o.id}.${o.field} reports its measurement taken on ${o.tok}, a commit on no branch, not an ancestor of main, and not the head of any booked run - the witness's own head has died and the row's evidence cannot be re-opened`);
+        pendingUnlocatable.push({ r, tok: o.tok, msg: `${o.id}.${o.field} reports its measurement taken on ${o.tok}, a commit on no branch, not an ancestor of main, and not the head of any booked run - the witness's own head has died and the row's evidence cannot be re-opened` });
       } else if (cls.state === "run-ancestor") {
         const named = [...o.cell.matchAll(RUNCITE)].some((x) => {
           const h = String(runs.byId.get(x[1])?.head_sha ?? "").slice(0, 9);
@@ -354,7 +482,7 @@ function derive() {
     for (const p of c.paths) {
       const d = driftAt(c.tok, p);
       c.r.drift.add(p + "=" + d);
-      if (d !== "same" && d !== "unknown-absent" && !rowMain.get(c.id) && !blamed.has(c.id + "|" + p)) {
+      if (["comment-only", "executable-moved"].includes(d) && !rowMain.get(c.id) && !blamed.has(c.id + "|" + p)) {
         blamed.add(c.id + "|" + p);
         accuse(c.r, "HEAD_HARNESS_MOVED_UNSTATED", `${c.id} rests a verdict on ${c.tok}, whose ${p} is ${d} against the version on main, and no cell of ${c.id} names a commit main carries - a reader cannot tell which harness main runs today`);
       }
@@ -375,6 +503,18 @@ function derive() {
     }
   }
 
+  /* Flush the withheld accusations - but only from a clone that could open every booked head in the map, because
+     "no branch, no run, nothing carries this" is a claim about the whole graph and an unfetched head makes it
+     unprovable here. The 56 false HEAD_WITNESS_UNLOCATABLE refusals of 2026-12-29 (a verification clone whose
+     batch update-ref had silently seeded no refs) are the shape this guard exists for. */
+  let blindHeads = [];
+  if (pendingUnlocatable.length) {
+    classify(bookedHeads);
+    blindHeads = bookedHeads.filter((h) => !openable(h));
+    if (!blindHeads.length) for (const p of pendingUnlocatable) accuse(p.r, "HEAD_WITNESS_UNLOCATABLE", p.msg);
+  }
+  const blind = [...new Set([...blindCites, ...blindDoors, ...blindHeads])];
+
   const head = ["token", "kind", "roles", "state", "ref_count", "ref_names", "booked_runs", "harness_drift", "cells", "rows", "verdict"];
   const artifact = [...toks.values()].map((r) => ({
     token: r.token, kind: r.kind,
@@ -385,8 +525,11 @@ function derive() {
     harness_drift: r.drift.size ? list(r.drift, 3) : "-",
     cells: String(r.where.size), rows: list(r.rows), verdict: r.verdict,
   }));
-  artifact.sort((a, b) => (a.kind + " " + a.token).localeCompare(b.kind + " " + b.token));
-  return { artifact, refusals, head, source };
+  /* KB-08: sort by the token, which is what a row is *about*. The old key put kind first, so one column that
+     changed on one token re-grouped the file and turned a single-machine difference into thirty TABLE_STALE
+     lines (measured 2026-12-29, line 3's gate). Row order now follows a set that only a register edit moves. */
+  artifact.sort((a, b) => a.token.localeCompare(b.token) || a.kind.localeCompare(b.kind));
+  return { artifact, refusals, head, source, blind, withheld: blindHeads.length ? pendingUnlocatable.length : 0 };
 }
 
 function render(artifact, head) {
@@ -402,13 +545,28 @@ function main() {
       + " legs use, and the judgment runs on a full clone.");
     return 0;
   }
-  const { artifact, refusals, head, source } = derive();
+  const { artifact, refusals, head, source, blind, withheld } = derive();
+  const namespace = NS ? "refs/remotes/" + NS : "refs/heads (no remote-tracking namespace in this clone)";
+  say(`HEADCHECK trunk ${TRUNK.name} ${String(TRUNK.sha ?? "").slice(0, 9)}; refs ${namespace}`
+    + (TRUNK.checkout ? " NOTE the trunk is not resolvable here, so reachability is judged against the checkout head - which overstates it on a branch" : ""));
   if (refusals.length) {
     for (const r of refusals) say(r);
     say(`HEADCHECK REFUSED: ${refusals.length} cite(s) the register publishes that a reader cannot open (${list(new Set(refusals.map((r) => r.split(" ")[0])))})`);
     return 1;
   }
-  const commits = artifact.filter((a) => a.kind === "commit" || a.kind === "commit-ref");
+  /* KB-08: refuse to certify from a clone that cannot open the objects the verdicts rest on. The old behaviour was
+     to answer anyway and publish what the machine was missing (kind commit-ref, drift unknown-absent), which made a
+     green line mean "this host agrees" rather than "the register holds". */
+  if (blind.length) {
+    say("HEADCHECK NOTE this clone cannot open " + blind.length + " object(s) the register needs: "
+      + list(new Set(blind.map((h) => String(h).slice(0, 9))), 6)
+      + (withheld ? ", and " + withheld + " unlocatable accusation(s) were withheld because the booked-head walk was incomplete" : "")
+      + ". A table derived here would say \"unopenable\" where a clone that fetched those objects says \"same\", so"
+      + " neither a verdict nor a re-emit is available: fetch the runs' heads (git fetch origin"
+      + " '+refs/pull/*/head:refs/remotes/origin/pr/*' is what a booked checkout is reachable through) and re-run.");
+    return EMIT ? 1 : 0;
+  }
+  const commits = artifact.filter((a) => a.kind === "commit");
   const byKind = artifact.reduce((m, a) => (m[a.kind] = (m[a.kind] ?? 0) + 1, m), {});
   const byState = commits.reduce((m, a) => (m[a.state] = (m[a.state] ?? 0) + 1, m), {});
   const byVerdict = artifact.reduce((m, a) => (m[a.verdict] = (m[a.verdict] ?? 0) + 1, m), {});
@@ -440,7 +598,19 @@ function main() {
 function control() {
   const { text: base } = loadRegister();
   const runs = loadRuns();
-  const classify = makeResolver(runs);
+  const { classify, openable, bookedHeads } = makeResolver(runs);
+  /* The unlocatable plant claims "no branch, no run, nothing carries this", which is a claim about the whole
+     booked graph: on a clone that never fetched some other run's head it would be unprovable for the same reason
+     the tool withholds the accusation (see the KB-08 gate). Say so out loud instead of letting a plant look like
+     an escape. */
+  classify(bookedHeads);
+  const thinMap = bookedHeads.filter((h) => !openable(h));
+  if (thinMap.length) {
+    say("HEADCHECK CONTROL SETUP this clone cannot open " + thinMap.length + " booked head(s) of "
+      + bookedHeads.length + " (" + list(new Set(thinMap.map((h) => h.slice(0, 9))), 5)
+      + "), so the withheld-accusation plant cannot be judged here: fetch the runs' heads and re-run");
+    return 1;
+  }
   const cols = base.split(NL)[0].split(TAB).length;
   // Same default that made COV-04's control leg die on ENOENT on a Linux runner (run 52609500484): TEMP and TMP are
   // unset there and "D:/Temp" is not a path that machine has. This leg skips by name on CI today, so the defect was
@@ -453,11 +623,12 @@ function control() {
   const dead = mk(null, "dangling");       // no parents, no refs, nobody books it
   const lifed = mk(null, "lifeline");      // no parents, no refs, but a planted run's checkout descends from it
   const lifeHead = mk(lifed, "booked");    // the head of that planted run
+  const headSha = git(["rev-parse", "HEAD"]);
   const HARNESS = "apps/web/e2e/edit-replace-v26.mjs";
   const drifted = [...runs.byId].find(([, r]) => {
     const h = String(r.head_sha ?? "");
     return h.length === 40 && classify([h]).get(h).state === "run-booked"
-      && !["same", "unknown-absent"].includes(driftAt(h.slice(0, 9), HARNESS));
+      && ["comment-only", "executable-moved"].includes(driftAt(h.slice(0, 9), HARNESS));
   });
   const booked = drifted ? drifted[1].head_sha : null;
   const setup = (name, v) => { if (!v) { say("HEADCHECK CONTROL SETUP no " + name + " in this clone"); return null; } return v; };
@@ -467,6 +638,12 @@ function control() {
   const b9 = setup("booked head with a drifted harness", booked && booked.slice(0, 9));
   const bId = drifted ? drifted[0] : null;
   if (!dead9 || !lifed9 || !life9 || !b9) return 1;
+  /* Which trunk and which namespace the plants are judged against, printed because both are now choices the
+     derivation makes rather than facts about the host: on main's own tip trunk and checkout coincide, so the
+     discriminator itself is built in tests/test_key_head_clone_independence.py, where a branch's history and the
+     trunk's can be set apart deliberately. */
+  say("HEADCHECK CONTROL trunk " + TRUNK.name + " " + String(TRUNK.sha ?? "").slice(0, 9)
+    + " trunk-is-checkout=" + String(TRUNK.sha === headSha) + " namespace=" + String(NS));
 
   const plants = [
     { tag: "blob-as-head", want: "HEAD_NOT_A_COMMIT", body: `testedCodeSha ${git(["rev-parse", "HEAD:" + MATRIX]) ?? "deadbeef1"}, 8 pass / 0 fail` },
