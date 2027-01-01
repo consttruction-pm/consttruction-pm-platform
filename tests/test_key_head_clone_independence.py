@@ -324,8 +324,10 @@ def test_the_committed_table_publishes_the_clone_independent_vocabulary():
 
     rows = _rows(REPO / TABLE_REL)
     # 54, not 53: the K033 flip's basis names the landing it measured (merge 61155e027), which the register now
-    # publishes as a token. The count moves when the register moves, and never silently.
-    assert len(rows) == 54, "the register publishes %d tokens; a count that moves means the matrix moved" % len(rows)
+    # publishes as a token. 56, not 54: K023's ask used to call PR #2930 "open at this writing" and now names its
+    # landing (merge d1d20bfe6 of head c60f25381), so the register publishes two more commits a reader can resolve.
+    # The count moves when the register moves, and never silently.
+    assert len(rows) == 56, "the register publishes %d tokens; a count that moves means the matrix moved" % len(rows)
 
     tokens = list(rows)
     assert tokens == sorted(tokens), "rows must be token-first: one kind change used to re-group the whole file"

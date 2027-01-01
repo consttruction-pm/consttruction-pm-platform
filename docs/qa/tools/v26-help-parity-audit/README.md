@@ -663,7 +663,9 @@ artifact.
   cannot be re-executed, so the only evidence is the committed report; that is why this unit tracks them rather than
   describing them. The re-booked levels changed one derived table and left the other two alone: with the edits applied
   `register-path-claims.mjs --check` still prints 399 ledger cites, `key-head-claims.mjs --check` still prints 54
-  tokens all `ACCEPTED`, and the prose table moves 783 to 786 for the three boot cites this section adds.
+  tokens all `ACCEPTED`, and the prose table moves 783 to 786 for the three boot cites this section adds. The census
+  later on this branch reads 56, not because the re-booking added a head: K023's ask stopped calling PR #2930 "open
+  at this writing" and names its landing (`d1d20bfe6`, head `c60f25381`), which the register now publishes.
 
 ## Known instrument limits (recorded, not hidden)
 
