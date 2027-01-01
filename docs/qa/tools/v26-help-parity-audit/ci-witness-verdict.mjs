@@ -107,6 +107,19 @@ for (const f of files) {
     const v = r[key];
     if (Array.isArray(v) && v.length > 0) problems.push(key + "=" + v.length);
   }
+  // WT-002: the shared stamp moves a run's own death out of `scenarios` and into `aborts`, because a crash on the
+  // way to the teardown is a fact about the walk and not a clause of the contract it witnesses. The counters above
+  // are therefore computed over the legs that actually observed the product, and an artifact can arrive here with a
+  // clean leg list over a run that never finished. `status` already refuses that (an abort stamps "failed"); this
+  // names it, so the log says why, and catches the two ways an artifact can be written without saying so: records
+  // published with a green status, and an `aborted` count that disagrees with the list beside it.
+  const aborts = Array.isArray(r.aborts) ? r.aborts : [];
+  if (aborts.length > 0) {
+    problems.push("aborts=" + aborts.length + " " + aborts.slice(0, 3).map((a) => (a && a.id) || "(unnamed)").join(","));
+  }
+  if (typeof r.aborted === "number" && r.aborted !== aborts.length) {
+    problems.push("aborted_counter_mismatch declared=" + r.aborted + " list=" + aborts.length);
+  }
   if (Array.isArray(r.appsWebStatusAtCapture) && r.appsWebStatusAtCapture.length > 0) {
     problems.push("apps_web_dirty_at_capture=" + r.appsWebStatusAtCapture.length);
   }

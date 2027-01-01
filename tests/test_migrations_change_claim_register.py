@@ -165,8 +165,8 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     # Steps 62 (the procurement register), 63 (the Project Checker register) and 64 (the
     # drift-settlement register) were appended behind this one under rule 2, so what is pinned here is
     # the slot and the neighbours rather than the tail of the registry.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 18
-    assert PRODUCTION_STEPS[-1].name == "ai-credit-sharing"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 24
+    assert PRODUCTION_STEPS[-1].name == "resource-assignment-progress-columns"
     # The registers it follows, appended under rule 2 rather than as a revision bump on a
     # recorded step: the field register owns step 60 and the baseline summary register 59.
     assert _step_by_name("field-operation-register").version == _STEP_VERSION - 1
@@ -206,8 +206,13 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
         _STEP_VERSION + 16,
         _STEP_VERSION + 17,
         _STEP_VERSION + 18,
-
-    ]
+        _STEP_VERSION + 19,
+        _STEP_VERSION + 20,
+        _STEP_VERSION + 21,
+        _STEP_VERSION + 22,
+        _STEP_VERSION + 23,
+        _STEP_VERSION + 24,
+        ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "procurement-register",
@@ -228,7 +233,13 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
         "ai-credit-pricing",
         "ai-credit-settlement",
         "ai-credit-sharing",
-    ]
+        "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
+        "constraint-register",
+        "resource-assignment-progress-columns",
+        ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)

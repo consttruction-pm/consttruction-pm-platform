@@ -51,9 +51,14 @@ def test_project_creation_writes_project_then_membership():
     c = FakeConnection()
     p = PostgresProjectRepository(c).create_for_user("t1", "u1", "p2", "Project 2")
     assert p.revision == 0
-    assert len(c.calls) == 2
-    assert "INSERT INTO project_lifecycle_projects" in c.calls[0][0]
-    assert "INSERT INTO project_lifecycle_memberships" in c.calls[1][0]
+    assert len(c.calls) == 3
+    # The repository asks whether this tenant already owns the code before it writes,
+    # which is what turns a reused project id into a labelled 409 instead of a driver
+    # unique violation (tests/test_duplicate_project_id_conflict.py).
+    assert "SELECT 1 FROM project_lifecycle_projects" in c.calls[0][0]
+    assert c.calls[0][1] == ("t1", "p2")
+    assert "INSERT INTO project_lifecycle_projects" in c.calls[1][0]
+    assert "INSERT INTO project_lifecycle_memberships" in c.calls[2][0]
 
 
 def test_project_creation_persists_metadata_columns():
@@ -65,7 +70,7 @@ def test_project_creation_persists_metadata_columns():
     )
     assert p.description == "Scope" and p.start_date == "2026-11-02"
     assert p.date_system == "jalali"
-    insert_params = c.calls[0][1]
+    insert_params = c.calls[1][1]
     assert insert_params == (
         "t1", "p2", "Project 2", "Scope", "2026-11-02", "jalali", "CAL-1", "", "", "",
         "Task Dependent", "DURATION", "Fixed Duration & Units", "", "", "", "", 10, False,
@@ -109,8 +114,8 @@ def test_project_creation_and_update_persist_the_business_domain():
         "t1", "u1", "p2", "Project 2", business_domain="infrastructure"
     )
     assert p.business_domain == "infrastructure"
-    assert c.calls[0][1][7] == "infrastructure"
-    assert "business_domain" in c.calls[0][0]
+    assert c.calls[1][1][7] == "infrastructure"
+    assert "business_domain" in c.calls[1][0]
 
     c.next_rows = [
         ("p2", "t1", "Project 2", 0, "", None, "gregorian", None, 1, "active", "energy")
@@ -119,7 +124,7 @@ def test_project_creation_and_update_persist_the_business_domain():
         "t1", "u1", "p2", expected_revision=0, name="Project 2", business_domain="energy"
     )
     assert updated is not None and updated.business_domain == "energy"
-    assert "business_domain=COALESCE(%s, business_domain)" in c.calls[2][0]
+    assert "business_domain=COALESCE(%s, business_domain)" in c.calls[3][0]
 
 
 def test_project_summary_carries_the_persisted_status():
@@ -151,7 +156,7 @@ def test_project_creation_persists_obs_manager_and_website():
     )
     assert p.obs_responsible_manager == "Dana Whitfield"
     assert p.website_url == "https://example.com/p2"
-    params = c.calls[0][1]
+    params = c.calls[1][1]
     assert params[8:10] == ("Dana Whitfield", "https://example.com/p2")
 
 
@@ -161,7 +166,7 @@ def test_project_creation_and_update_persist_the_responsibility_structure_node()
         "t1", "u1", "p2", "Project 2", obs_id="OBS-CIVIL"
     )
     assert p.obs_id == "OBS-CIVIL"
-    assert c.calls[0][1][14] == "OBS-CIVIL"
+    assert c.calls[1][1][14] == "OBS-CIVIL"
 
     c.next_rows = [(
         "p2", "t1", "Project 2", 0, "", None, "gregorian", None, 1,
@@ -173,7 +178,7 @@ def test_project_creation_and_update_persist_the_responsibility_structure_node()
         "t1", "u1", "p2", expected_revision=0, name="Project 2"
     )
     assert updated is not None and updated.obs_id == "OBS-CIVIL"
-    sql, params = c.calls[2]
+    sql, params = c.calls[3]
     assert "obs_id=COALESCE(%s, obs_id)" in sql
     assert params[12] is None
 
@@ -235,7 +240,7 @@ def test_project_creation_and_update_persist_activity_defaults():
     assert p.activity_id_suffix == "-X"
     assert p.activity_id_increment == 25
     assert p.increment_activity_id is True
-    params = c.calls[0][1]
+    params = c.calls[1][1]
     assert params[10:] == (
         "Resource Dependent", "UNITS", "Fixed Duration & Units", "", "", "AH-", "-X", 25, True,
     )
@@ -253,7 +258,7 @@ def test_project_creation_and_update_persist_activity_defaults():
         activity_id_increment=5,
     )
     assert updated is not None and updated.activity_id_increment == 5
-    sql, params = c.calls[2]
+    sql, params = c.calls[3]
     assert "default_activity_type=COALESCE(%s, default_activity_type)" in sql
     assert "increment_activity_id=COALESCE(%s, increment_activity_id)" in sql
     assert params[8:17] == (None, None, None, None, None, None, None, 5, None)

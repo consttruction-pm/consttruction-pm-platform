@@ -1,0 +1,161 @@
+{
+  "contract": "cubi-project-website-v26.v1",
+  "baseUrl": "http://127.0.0.1:44941",
+  "gitHead": "2c27d98cf459047926c84d116c3e655164ab2a0d",
+  "testedCodeSha": "2c27d98cf459047926c84d116c3e655164ab2a0d",
+  "capturedAt": "2026-12-29T22:37:53.394Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Tools ▸ Publish ▸ Project Web Site opens the publisher dialog on p6-project-website.v1 with the Default scheme protected",
+      "status": "pass",
+      "at": "2026-12-29T22:37:59.861Z",
+      "heading": "Project Web Site Publisher",
+      "privilege": "p6-project-website.v1 · project.publish_project_website",
+      "schemes": [
+        "default"
+      ],
+      "menuWaitMs": 27,
+      "graphicsOffered": 1,
+      "reportsOffered": 0,
+      "reportsEmpty": true,
+      "elementsOffered": 7,
+      "elementLines": [
+        "item",
+        "color",
+        "location",
+        "font",
+        "size",
+        "format_color",
+        "bold",
+        "italic"
+      ],
+      "legendReads": [
+        {
+          "ms": 0,
+          "graphics": "Graphics",
+          "graphicsHtml": "<legend>Graphics</legend>",
+          "reports": "Reports"
+        },
+        {
+          "ms": 200,
+          "graphics": "Graphics",
+          "graphicsHtml": "<legend>Graphics</legend>",
+          "reports": "Reports"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": "Publish renders a static site that is listed and fetched back from its own route",
+      "status": "pass",
+      "at": "2026-12-29T22:38:01.693Z",
+      "siteId": "ws-dd8dee19a77b",
+      "directory": "row79-witness-site",
+      "pages": 21,
+      "bytes": 2138,
+      "revision": 1
+    },
+    {
+      "id": "03",
+      "name": "Witness Site Edited",
+      "status": "pass",
+      "at": "2026-12-29T22:38:03.725Z",
+      "revision": 2
+    },
+    {
+      "id": "04",
+      "name": "Save Scheme adds a named scheme and Delete Scheme removes only that scheme",
+      "status": "pass",
+      "at": "2026-12-29T22:38:07.792Z",
+      "created": "witness-scheme",
+      "remaining": [
+        "default"
+      ]
+    },
+    {
+      "id": "05",
+      "name": "Delete removes only that published site and its files",
+      "status": "pass",
+      "at": "2026-12-29T22:38:08.559Z",
+      "remainingWebsites": 0,
+      "deletedFileStatus": 404
+    },
+    {
+      "id": "06",
+      "name": "Graphics tab assigns the project's layouts and the site serves their report pages",
+      "status": "pass",
+      "at": "2026-12-29T22:38:12.858Z",
+      "layoutsOffered": 1,
+      "assigned": [
+        "activity:default"
+      ],
+      "pagesWithGraphics": 23,
+      "pagesWithoutGraphics": 21,
+      "graphicsIndexAfterRemoval": 404
+    },
+    {
+      "id": "07",
+      "name": "Reports tab assigns the project's reports and the site serves their pages",
+      "status": "pass",
+      "at": "2026-12-29T22:38:18.566Z",
+      "storedRows": 14,
+      "runId": "RUN-E2E-PW-RPT-MY9AE9ZX-1",
+      "reportsOffered": 1,
+      "assigned": [
+        "E2E-PW-RPT-MY9AE9ZX"
+      ],
+      "pagesWithReports": 23,
+      "pagesWithoutReports": 21,
+      "reportsIndexAfterRemoval": 404
+    },
+    {
+      "id": "08",
+      "name": "Display Properties edits one scheme element at a time and Save As keeps those lines on that element",
+      "status": "pass",
+      "at": "2026-12-29T22:38:28.722Z",
+      "schemeId": "element-witness-scheme",
+      "revision": 1,
+      "storedElements": [
+        "page-heading",
+        "site-name"
+      ],
+      "sampleStyle": "background:#123456;color:#abcdef;position:relative;left:3px;top:5px;font-family:Georgia, 'Times New Roman', serif;font-size:22px;font-weight:700",
+      "lines": [
+        "color",
+        "x",
+        "y",
+        "font",
+        "size",
+        "format_color",
+        "bold",
+        "italic"
+      ],
+      "refusalFreeOf": "#0f1f2f"
+    },
+    {
+      "id": "09",
+      "name": "The scheme's Scheme field republishes with the element rule, and an out-of-range Size is refused by name",
+      "status": "fail",
+      "at": "2026-12-29T22:38:54.278Z",
+      "error": "Error: TIMEOUT waiting for repaired size notice; notice=\"Replaced scheme “Element Witness Scheme” (revision 2).\" state=ok\n    at waitForNotice (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:399:9)\n    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:1151:23\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:115:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:1084:5)\n    at async file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/project-website-v26.mjs:1204:1"
+    }
+  ],
+  "screenshots": [
+    "e2e/artifacts/project-website-v26/01-publisher-dialog.png",
+    "e2e/artifacts/project-website-v26/02-site-published.png",
+    "e2e/artifacts/project-website-v26/03-site-edited.png",
+    "e2e/artifacts/project-website-v26/04-scheme-lifecycle.png",
+    "e2e/artifacts/project-website-v26/05-site-deleted.png",
+    "e2e/artifacts/project-website-v26/06-graphics-tab.png",
+    "e2e/artifacts/project-website-v26/07-reports-tab.png",
+    "e2e/artifacts/project-website-v26/08-element-lines.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "failed",
+  "passed": 8,
+  "failed": 1,
+  "finishedAt": "2026-12-29T22:38:54.278Z"
+}

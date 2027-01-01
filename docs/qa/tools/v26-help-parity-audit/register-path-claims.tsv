@@ -20,7 +20,7 @@ keyboard	ENG-KEY-K023	24	13	apps/web/src/workspace-view.ts:5448	full-path	apps/w
 keyboard	ENG-KEY-K023	24	13	dissolve_routes.py:35-38	basename-unique	src/construction_pm/http/dissolve_routes.py	server	1	same chain :class:`construction_pm.http.apply_actuals_routes.ApplyActualsHttpRou
 keyboard	ENG-KEY-K023	24	13	pages.txt:11328-11331	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	By default, any lag applied to relationships with the dissolved activity is remo
 keyboard	ENG-KEY-K023	24	13	pages.txt:2077	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Alt-E, O                                               Dissolve
-keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	requires the appropriate level of security. If a job does not run as scheduled, 
+keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/production_composition.py:1263	full-path	src/construction_pm/http/production_composition.py	server	1	def _build_drift_settlement_routes(
 keyboard	ENG-KEY-K023	24	13	src/construction_pm/http/wsgi.py:163-171	full-path	src/construction_pm/http/wsgi.py	server	1	method, path, cookies=cookie_values, body=body, headers=request_headers
 keyboard	ENG-KEY-K037	38	13	apps/web/e2e/edit-replace-v26.mjs:459-601	full-path	apps/web/e2e/edit-replace-v26.mjs	web	1	await scenario("01", "Edit > Replace reaches the menu and the Find toolbar", asy
 keyboard	ENG-KEY-K037	38	13	apps/web/src/global-change-api.ts:598	full-path	apps/web/src/global-change-api.ts	web	1	});
@@ -253,7 +253,7 @@ register	exchange-v26	40	9	tests/test_exchange_api.py:173	full-path	tests/test_e
 register	layout-selector-v26	53	10	apps/web/e2e/layout-selector-v26.mjs:225	full-path	apps/web/e2e/layout-selector-v26.mjs	web	1	};
 register	monitor-thresholds-v26	56	10	docs/reference/help/engineering-v26/pages.txt:16862-16880	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	To monitor all thresholds at once
 register	monitor-thresholds-v26	56	10	docs/reference/help/engineering-v26/pages.txt:33364-33375	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Monitor Thresholds dialog box
-register	monitor-thresholds-v26	56	9	project_lifecycle_routes.py:6294	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	return parse_cost_amount(value, code="INVALID_EXPENSE_AMOUNT")
+register	monitor-thresholds-v26	56	9	project_lifecycle_routes.py:6294	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	return None
 register	monitor-thresholds-v26	56	9	threshold_application.py:230	basename-unique	src/construction_pm/threshold_application.py	server	1	def monitor(
 register	monitor-thresholds-v26	56	10	threshold_application.py:246-247	basename-unique	src/construction_pm/threshold_application.py	server	1	if threshold.status != "active":
 register	monitor-thresholds-v26	56	10	workspace-monitor-thresholds.ts:126	basename-unique	apps/web/src/workspace-monitor-thresholds.ts	web	1	* set entirely and counts them in `refusedInactive` - DOCUMENTED DIVERGENCE from
@@ -281,9 +281,9 @@ toolbar	Dictionaries Toolbar	28	5	p6_code_repository.py:76-81	basename-unique	sr
 toolbar	Dictionaries Toolbar	29	5	p6_code_repository.py:80	basename-unique	src/construction_pm/p6_code_repository.py	server	1	@dataclass(frozen=True)
 toolbar	Dictionaries Toolbar	28	5	p6_code_repository.py:99-100	basename-unique	src/construction_pm/p6_code_repository.py	server	1	raise P6CodePersistenceError(f"INVALID_{name}")
 toolbar	Dictionaries Toolbar	29	5	p6_code_repository.py:99-100	basename-unique	src/construction_pm/p6_code_repository.py	server	1	raise P6CodePersistenceError(f"INVALID_{name}")
-toolbar	Dictionaries Toolbar	29	5	project_lifecycle_routes.py:10361	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	spread_id=payload.get("spread_id", ""),
-toolbar	Dictionaries Toolbar	28	5	src/construction_pm/http/project_lifecycle_routes.py:10361	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	spread_id=payload.get("spread_id", ""),
-toolbar	Dictionaries Toolbar	30	5	src/construction_pm/http/project_lifecycle_routes.py:6873	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	context=auth,
+toolbar	Dictionaries Toolbar	29	5	project_lifecycle_routes.py:10361	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	scope=BackendScope(context.tenant_id, context.project_id, context.revision),
+toolbar	Dictionaries Toolbar	28	5	src/construction_pm/http/project_lifecycle_routes.py:10361	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	scope=BackendScope(context.tenant_id, context.project_id, context.revision),
+toolbar	Dictionaries Toolbar	30	5	src/construction_pm/http/project_lifecycle_routes.py:6873	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	project_id=context.project_id,
 toolbar	Dictionaries Toolbar	28	5	src/construction_pm/p6_code_repository.py:33	full-path	src/construction_pm/p6_code_repository.py	server	1	"""The scope a tenant-wide code definition is filed at, and the only way to name
 toolbar	Display Toolbar	51	5	apps/web/src/main.ts:3251	full-path	apps/web/src/main.ts	web	1	* server rejects a stale edit instead of overwriting a newer one.
 toolbar	Display Toolbar	41	5	apps/web/src/workspace-toolbar-view.ts:652	full-path	apps/web/src/workspace-toolbar-view.ts	web	1	applyConfig(state.container, setFamilyVisible(session.config, familyId, !family?
@@ -298,7 +298,7 @@ toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11287-11
 toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:11328-11331	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	By default, any lag applied to relationships with the dissolved activity is remo
 toolbar	Edit Toolbar	58	5	docs/reference/help/engineering-v26/pages.txt:4779-4783	full-path	docs/reference/help/engineering-v26/pages.txt	help	1	Deletes the            No       Activities     None              Edit > Dissolve
 toolbar	Edit Toolbar	58	5	src/construction_pm/http/dissolve_routes.py:35-38	full-path	src/construction_pm/http/dissolve_routes.py	server	1	same chain :class:`construction_pm.http.apply_actuals_routes.ApplyActualsHttpRou
-toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:1315-1318	full-path	src/construction_pm/http/production_composition.py	server	1	if value is None:
+toolbar	Edit Toolbar	58	5	src/construction_pm/http/production_composition.py:1315-1318	full-path	src/construction_pm/http/production_composition.py	server	1	families: the SQLite branch creates its one relation in its constructor, like th
 toolbar	Edit Toolbar	58	5	src/construction_pm/http/wsgi.py:156-172	full-path	src/construction_pm/http/wsgi.py	server	1	if len(body) > limit:
 toolbar	Enterprise Toolbar	74	5	apps/web/src/workspace-desktop-shell.ts:752	full-path	apps/web/src/workspace-desktop-shell.ts	web	1	onWindowReorder?: (open: readonly WorkspaceMenuKey[]) => void;
 toolbar	Find Toolbar	75	5	apps/web/src/main.ts:2996	full-path	apps/web/src/main.ts	web	1	transport: new FetchApiTransport(window.location.origin),
@@ -375,13 +375,13 @@ toolbar	Tools Toolbar	124	5	pages.txt:23952-23957	cell-qualified	docs/reference/
 toolbar	Tools Toolbar	126	5	pages.txt:24323	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	•     Click       on the Tools toolbar.
 toolbar	Tools Toolbar	121	5	pages.txt:3155-3162	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	Progress Spotlight                  Enables or disables the     Activities      
 toolbar	Tools Toolbar	130	5	pages.txt:5885	cell-qualified	docs/reference/help/engineering-v26/pages.txt	help	6	This icon              No       All   None         Tools > Job Services
-toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:2703	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	return self._error(400, "P6_MAPPING_REQUEST_INVALID", "error.request.invalid")
-toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:8988	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	and (not exchange_suffix or exchange_suffix.startswith("/"))
+toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:2703	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	if not project_id:
+toolbar	Tools Toolbar	131	5	project_lifecycle_routes.py:8988	basename-unique	src/construction_pm/http/project_lifecycle_routes.py	server	1	and exchange_project_id
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:333	full-path	src/construction_pm/http/job_services_routes.py	server	1	log_to_file=_bool(payload.get("log_to_file")),
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:553	full-path	src/construction_pm/http/job_services_routes.py	server	1	def _parse_scope(path: str) -> tuple[str, list[str]] | None:
-toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1100	full-path	src/construction_pm/http/production_composition.py	server	1	differences=differences,
-toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1120	full-path	src/construction_pm/http/production_composition.py	server	1	The service comes from :func:`compose_comparisons_service` -- the family's only
-toolbar	Tools Toolbar	135	5	src/construction_pm/http/project_lifecycle_routes.py:13135	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	# project-level setting" (pages.txt:12496, :12917, :13020, :13519). The option i
+toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1100	full-path	src/construction_pm/http/production_composition.py	server	1	instances would be two authorities over one journal of runs. The return type is 
+toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1307	full-path	src/construction_pm/http/production_composition.py	server	1	) -> JobServicesHttpRoutes | None:
+toolbar	Tools Toolbar	135	5	src/construction_pm/http/project_lifecycle_routes.py:14115	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	return None
 toolbar	Tools Toolbar	130	5	src/construction_pm/job_services.py:700-707	full-path	src/construction_pm/job_services.py	server	1	) -> str | None:
 toolbar	Tools Toolbar	125	5	src/construction_pm/privilege_gates.py:297	full-path	src/construction_pm/privilege_gates.py	server	1	"global.add_edit_delete_cost_accounts": 482,
 toolbar	Tools Toolbar	130	5	src/construction_pm/privilege_gates.py:332	full-path	src/construction_pm/privilege_gates.py	server	1	# Ch.12's definitions block carries the two boxes Ch.14's Tools windows are buil

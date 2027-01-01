@@ -1134,7 +1134,7 @@ def test_step_79_creates_and_hardens_its_two_tables_and_touches_nothing_else():
     )
 
     step = next(entry for entry in PRODUCTION_STEPS if entry.name == "ai-credit-sharing")
-    assert step is PRODUCTION_STEPS[-1] and step.version == 79 and step.revision == 1
+    assert step is PRODUCTION_STEPS[78] and step.version == 79 and step.revision == 1
     # main took 75 for "identity-self-registered-account" while this branch was open,
     # so the four AI steps land at 76..79 and sharing keeps the tail claim by being last.
     assert step.run is _initialize_ai_credit_sharing

@@ -269,7 +269,7 @@ import {
   setIndustryTerminologySnapshot,
 } from "./workspace-terminology.js";
 import { renderLandingPage } from "./landing.js";
-import { getAvailableWorkspaceLocales, getWorkspaceLocaleDirection, getWorkspaceLocaleDisplayName, translateWorkspaceUiText } from "./workspace-localization.js";
+import { getAvailableWorkspaceLocales, getWorkspaceLocaleDirection, getWorkspaceLocaleDisplayName, resolveWorkspaceLocale, translateWorkspaceUiText } from "./workspace-localization.js";
 import { createWorkspaceLanguageSelect } from "./workspace-language-switch.js";
 import { mountAIActionPanel } from "./ai-action-panel.js";
 import { mountAIAssistantChatPanel } from "./ai-assistant-chat.js";
@@ -9745,25 +9745,13 @@ function getInitialLocale(): WorkspaceLocale {
   const available = getAvailableWorkspaceLocales();
   const remembered = readWorkspaceLocalePreference(available);
   if (remembered) return remembered;
-  const language = navigator.language.toLowerCase();
-  const detected = language.startsWith("fa")
-    ? "fa"
-    : language.startsWith("ar")
-      ? "ar"
-      : language.startsWith("de")
-        ? "de"
-        : language.startsWith("fr")
-          ? "fr"
-          : language.startsWith("ja")
-            ? "ja"
-            : language.startsWith("ko")
-              ? "ko"
-              : language.startsWith("ru")
-                ? "ru"
-                : language.startsWith("zh")
-                  ? "zh"
-                  : "en";
-  return available.includes(detected) ? detected : "en";
+  // F-13: the server already renders <html lang> with the visitor's locale and
+  // every other entry point treats it as authoritative (landing-entry.ts,
+  // pro-checkout.ts, the assistant launcher, the desktop shell). The old boot
+  // read only navigator.language, so a Persian visitor with no stored preference
+  // yet got an English startup panel while /workbench/ showed Persian. Resolve
+  // from the document lang first, then navigator, through one shared rule.
+  return resolveWorkspaceLocale(available, [document.documentElement.lang, navigator.language]);
 }
 
 async function boot(): Promise<void> {
@@ -9824,14 +9812,27 @@ async function boot(): Promise<void> {
   const initialLocale = getInitialLocale();
   renderBootstrapState(container, { status: "loading" }, bootstrap, initialLocale);
 
+  // F-12: bootstrap.start awaits network calls (session, project list,
+  // presentation hydrate) that carry no timeout of their own, so a request that
+  // never settles left the boot parked on the inert "slow" card forever - neither
+  // complete nor failed, and unresponsive because the card replaces the whole
+  // workspace. The 20s "slow" notice stays as reassurance; a longer ceiling
+  // guarantees a terminal, actionable state: once the boot has clearly overrun any
+  // plausible-but-successful startup it escalates to the "failed" card (diagnostic
+  // code + reload). A slow success still paints the workspace and cancels it.
+  let bootSettled = false;
   const startupTimer = window.setTimeout(() => {
-    renderWorkspaceStartup(container, initialLocale, "slow");
+    if (!bootSettled) renderWorkspaceStartup(container, initialLocale, "slow");
   }, 20000);
+  const startupCeiling = window.setTimeout(() => {
+    if (!bootSettled) renderWorkspaceStartup(container, initialLocale, "failed");
+  }, 60000);
   try {
     const state = await bootstrap.start(
       readRequestedProjectId(window.location.search),
       initialLocale,
     );
+    bootSettled = true;
     if (state && state.status === "error" && isSessionBootstrapError(state.error)) {
       // An expired or revoked session belongs on the sign-in page, not on a
       // retry screen that can never succeed without credentials.
@@ -9845,6 +9846,7 @@ async function boot(): Promise<void> {
     }
     if (state) renderBootstrapState(container, state, bootstrap, initialLocale);
   } catch (error) {
+    bootSettled = true;
     const locale = getInitialLocale();
     const t = getBootstrapLabels(locale);
     applyDocumentLocale(locale);
@@ -9852,6 +9854,7 @@ async function boot(): Promise<void> {
     console.error(error);
   } finally {
     window.clearTimeout(startupTimer);
+    window.clearTimeout(startupCeiling);
   }
 }
 

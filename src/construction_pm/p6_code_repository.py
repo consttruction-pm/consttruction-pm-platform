@@ -334,7 +334,12 @@ class PostgresP6CodeRepository:
                  "FROM p6_code_definition WHERE tenant_id=%s AND project_id=%s AND project_revision=%s")
         params: tuple[object, ...] = (scope.tenant_id,scope.project_id,scope.project_revision)
         if subject_area is not None:
+            if not isinstance(subject_area, str) or not subject_area.strip():
+                raise P6CodePersistenceError("INVALID_SUBJECT_AREA")
             query += " AND subject_area=%s"; params += (subject_area,)
+        rows = self.connection.execute(query + " ORDER BY code_id", params).fetchall()
+        return tuple(_from_row(scope, row) for row in rows)
+
     def get_global(self, tenant_id: str, code_id: str) -> P6CodeDefinition | None:
         """The Postgres mirror of the SQLite catalogue read, same sentinel and no revision
         comparison, so the shared row answers the same way on both engines."""

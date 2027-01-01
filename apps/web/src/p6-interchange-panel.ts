@@ -1,10 +1,12 @@
 import type { ApiTransport, ProjectContext } from "./client.js";
 import {
   createP6InterchangeClient,
+  listProjectMappings,
   type InterchangeExportDocument,
   type InterchangeExportResult,
   type InterchangeImportResult,
   type InterchangeImportRow,
+  type ProjectP6MappingSummary,
 } from "./p6-interchange-api.js";
 
 export type InterchangePanelActivity = {
@@ -16,6 +18,9 @@ export type InterchangePanelLabels = {
   intro: string;
   format: string;
   formatValue: string;
+  mappingsLoading: string;
+  registeredMappings: string;
+  activeMappings: string;
   activities: string;
   export: string;
   exportIntro: string;
@@ -53,7 +58,10 @@ const LABELS: Record<"en" | "fa", InterchangePanelLabels> = {
     intro:
       "Export the loaded activities through the project's registered provider mapping, or map an imported provider document back to canonical fields. Import is read-only: it does not change activities, dates or the schedule.",
     format: "Provider format",
-    formatValue: "Provider XML (registered mapping)",
+    formatValue: "Provider XML",
+    mappingsLoading: "Checking registered mappings…",
+    registeredMappings: "field mappings registered",
+    activeMappings: "active",
     activities: "loaded activities",
     export: "Export activities",
     exportIntro:
@@ -91,7 +99,10 @@ const LABELS: Record<"en" | "fa", InterchangePanelLabels> = {
     intro:
       "فعالیت‌های بارگذاری‌شده را با نگاشت ثبت‌شدهٔ پروژه صادر کنید، یا سند ورودی ارائه‌دهنده را به فیلدهای متعارف نگاشت کنید. ورود فقط خواندنی است: فعالیت‌ها، تاریخ‌ها و زمان‌بندی را تغییر نمی‌دهد.",
     format: "قالب ارائه‌دهنده",
-    formatValue: "XML ارائه‌دهنده (نگاشت ثبت‌شده)",
+    formatValue: "XML ارائه‌دهنده",
+    mappingsLoading: "در حال بررسی نگاشت‌های ثبت‌شده…",
+    registeredMappings: "نگاشت فیلد ثبت‌شده",
+    activeMappings: "فعال",
     activities: "فعالیت بارگذاری‌شده",
     export: "خروجی فعالیت‌ها",
     exportIntro:
@@ -182,6 +193,21 @@ function renderError(code: string, labels: InterchangePanelLabels): string {
   </div>`;
 }
 
+/**
+ * Turn the server's registered-mapping rows into a count + readiness line. Only
+ * the count and status are shown - never the provider format enum - so the panel
+ * reports what is actually registered instead of asserting a mapping exists, and
+ * no upstream product name reaches the DOM.
+ */
+export function renderMappingsSummaryText(
+  result: ProjectP6MappingSummary,
+  labels: InterchangePanelLabels,
+): string {
+  if (result.count === 0) return labels.mappingRegistryEmpty;
+  const active = result.active > 0 ? ` · ${result.active} ${labels.activeMappings}` : "";
+  return `${result.count} ${labels.registeredMappings}${active}`;
+}
+
 export function renderInterchangePanel(
   activities: readonly InterchangePanelActivity[],
   labels: InterchangePanelLabels,
@@ -195,6 +221,7 @@ export function renderInterchangePanel(
   return `<p>${escapeHtml(labels.intro)}</p>
     <p class="cp-interchange-meta">
       <span>${escapeHtml(labels.format)}: <strong>${escapeHtml(labels.formatValue)}</strong></span>
+      <span data-interchange-mappings role="status">${escapeHtml(labels.mappingsLoading)}</span>
       <span data-interchange-activity-count="${activities.length}">${activities.length} ${escapeHtml(labels.activities)}</span>
     </p>
     ${exportBody}
@@ -352,6 +379,21 @@ export function mountInterchangePanel(
   const labels = getInterchangePanelLabels(locale);
   panel.innerHTML = renderInterchangePanel(activities, labels);
   const client = createP6InterchangeClient(transport, context);
+
+  // F-14: show the mappings the server actually has registered for this project
+  // instead of the previous hardcoded "(registered mapping)" claim, so the panel
+  // cannot promise an export mapping the project does not have.
+  const mappingsArea = panel.querySelector<HTMLElement>("[data-interchange-mappings]");
+  if (mappingsArea) {
+    void listProjectMappings(transport, context).then(
+      (result) => {
+        mappingsArea.textContent = renderMappingsSummaryText(result, labels);
+      },
+      (error) => {
+        mappingsArea.textContent = describeInterchangeError(errorCode(error), labels);
+      },
+    );
+  }
 
   const exportForm = panel.querySelector<HTMLFormElement>(
     "[data-interchange-export-form]",

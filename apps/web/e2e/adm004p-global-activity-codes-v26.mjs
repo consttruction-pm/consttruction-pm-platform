@@ -1435,7 +1435,7 @@ async function main() {
       const attribution = attributeWitnessNoise(report, "apiFailures", claims);
       report.noiseAttribution = attribution;
       // An unexplained refusal, or a refusal this walk asserted that never arrived, is a failed leg - but it is
-      // recorded as one instead of thrown here. witness-boot.mjs:65-69 says the report must be stamped on every
+      // recorded as one instead of thrown here. witness-boot.mjs:147-151 says the report must be stamped on every
       // exit path, green or not, and asserting inside this finally block deleted witness.json along with the
       // screenshots and the first-failure line: run 51876096951 died that way, and the only surviving evidence
       // was the Actions log. The run still exits 1, because `threw` is set and the check after the block says so.

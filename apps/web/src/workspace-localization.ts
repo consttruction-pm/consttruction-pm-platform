@@ -132,6 +132,36 @@ export function getAvailableWorkspaceLocales(): readonly WorkspaceLocale[] {
   return [...localeDefinitions.keys()];
 }
 
+// Language tags are folded to a canonical locale with the same prefixes, the
+// same order and the same availability gate the workspace boot has always used,
+// so adding a candidate source cannot silently widen the selectable set.
+const workspaceLocaleAliases: ReadonlyArray<readonly [prefix: string, locale: string]> = [
+  ["fa", "fa"], ["ar", "ar"], ["de", "de"], ["fr", "fr"],
+  ["ja", "ja"], ["ko", "ko"], ["ru", "ru"], ["zh", "zh"], ["en", "en"],
+];
+
+/**
+ * Resolve a workspace locale from an ordered list of language tags - the first
+ * tag whose canonical locale is available wins, and English is the guaranteed
+ * fallback. Callers pass the signals in trust order (server-rendered
+ * `<html lang>` before `navigator.language`) so every entry point applies one
+ * rule instead of each re-deciding locale, which is what let the startup panel
+ * disagree with the rest of the workspace.
+ */
+export function resolveWorkspaceLocale(
+  available: readonly string[],
+  candidates: readonly (string | null | undefined)[],
+): WorkspaceLocale {
+  for (const candidate of candidates) {
+    const tag = (candidate ?? "").trim().toLowerCase();
+    if (!tag) continue;
+    for (const [prefix, locale] of workspaceLocaleAliases) {
+      if (tag.startsWith(prefix) && available.includes(locale)) return locale;
+    }
+  }
+  return "en";
+}
+
 /**
  * True only when selecting this locale actually changes UI text. English and
  * Persian are built in; German and Chinese use the shared dictionary; Arabic,

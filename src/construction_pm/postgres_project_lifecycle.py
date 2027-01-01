@@ -463,6 +463,15 @@ class PostgresProjectRepository(ProjectRepository):
         activity_id_increment: int = 10,
         increment_activity_id: bool = False,
     ) -> ProjectSummary:
+        # The project id arrives from the request, so reusing one is a normal user
+        # error and the primary key is the only thing that stops it. Refusing here is
+        # what the preview repository already does (preview/storage.py:1559): one
+        # tenant-scoped read, then a labelled refusal that writes nothing. Without it
+        # the INSERT raises a driver-level unique violation instead, which is not a
+        # ValueError the route can name, so the request ended as a retryable-looking
+        # 503 while the same action in the demo composition answered 400.
+        if self.project_exists(tenant_id, project_id):
+            raise ValueError("PROJECT_ALREADY_EXISTS")
         self._connection.execute(
             "INSERT INTO project_lifecycle_projects "
             "(tenant_id, project_id, name, revision, description, start_date, date_system, "
