@@ -165,8 +165,8 @@ class KnowledgeAssistant:
         card = self._store.get_card(top.card_id) if top.card_id else None
         citations = tuple(
             Citation(
-                title=self._citation_title(hit),
-                source_url=hit.source_url,
+                title="CUBI Knowledge Card",
+                source_url=f"/help/knowledge/cards/{hit.card_id}",
                 card_id=hit.card_id,
                 source_version="26",
             )
@@ -352,8 +352,8 @@ class KnowledgeAssistant:
             language=response_locale,
             citations=(
                 Citation(
-                    title=card.source_title,
-                    source_url=card.source_url,
+                    title="CUBI Knowledge Card",
+                    source_url=f"/help/knowledge/cards/{card.card_id}",
                     card_id=card.card_id,
                     source_version=card.source_version,
                 ),
@@ -894,8 +894,8 @@ class KnowledgeAssistant:
             language=response_locale,
             citations=tuple(
                 Citation(
-                    title=card.title,
-                    source_url=card.source_url,
+                    title="CUBI Knowledge Card",
+                    source_url=f"/help/knowledge/cards/{card.card_id}",
                     card_id=card.card_id,
                     source_version=card.source_version,
                 )
