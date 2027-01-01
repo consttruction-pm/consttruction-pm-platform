@@ -1,24 +1,33 @@
 from __future__ import annotations
 
-from datetime import date
+import copy
+from datetime import date, datetime
 from types import SimpleNamespace
 
-from construction_pm.scheduling.activity import Activity, ActivityType
+import pytest
+
+from construction_pm.scheduling.activity import Activity, ActivityStatus, ActivityType
 from construction_pm.scheduling.constraints import ActivityConstraint, ConstraintType
-from construction_pm.scheduling.relationships import Relationship
+from construction_pm.scheduling.relationships import Relationship, RelationshipType
 from construction_pm.scheduling.schedule_checks import (
+    LONG_LAG_WORKING_DAYS,
     SCHEDULE_CHECK_RULES,
     ScheduleCheckRuleId,
     build_schedule_check_payload,
     evaluate_schedule_checks,
+    schedule_check_analyses,
 )
 
 
-def _source(*activities, relationships=(), constraints=()):
+_RULE_INDEX = {rule.rule_id.value: index for index, rule in enumerate(SCHEDULE_CHECK_RULES)}
+
+
+def _source(*activities, relationships=(), constraints=(), schedule_options=None):
     return SimpleNamespace(
         activities=tuple(activities),
         relationships=tuple(relationships),
         constraints=tuple(constraints),
+        schedule_options=schedule_options,
     )
 
 
@@ -181,3 +190,242 @@ def test_payload_carries_the_input_populations():
         population={"activities": 2, "relationships": 1},
     )
     assert payload["population"] == {"activities": 2, "relationships": 1}
+
+
+def test_positive_long_and_non_finish_to_start_lags_are_reported_per_relationship():
+    """Help p.124: positive lag, lag over the shipped threshold, and non-FS types."""
+    source = _source(
+        Activity("A", 1),
+        Activity("B", 1),
+        Activity(
+            "C", 1, status=ActivityStatus.COMPLETED, actual_start=date(2026, 9, 25), actual_finish=date(2026, 10, 1)
+        ),
+        Activity(
+            "D", 1, status=ActivityStatus.COMPLETED, actual_start=date(2026, 9, 26), actual_finish=date(2026, 10, 2)
+        ),
+        relationships=(
+            Relationship("A", "B", type=RelationshipType.SS, lag=int(LONG_LAG_WORKING_DAYS) + 6),
+            Relationship("B", "C", type=RelationshipType.FS, lag=3),
+            # Help takes "relationships between completed activities" out of this analysis.
+            Relationship("C", "D", type=RelationshipType.FF, lag=9),
+        ),
+    )
+
+    findings = evaluate_schedule_checks(source)
+    by_rule = {}
+    for item in findings:
+        by_rule.setdefault(item.rule_id, []).append(item)
+
+    positive = [item.relationship_id for item in by_rule[ScheduleCheckRuleId.POSITIVE_LAG]]
+    assert positive == ["A->B:SS", "B->C:FS"]
+    assert "C->D:FF" not in positive, "a completed-completed link was analyzed"
+    long_lag = by_rule[ScheduleCheckRuleId.LONG_LAG]
+    assert [item.relationship_id for item in long_lag] == ["A->B:SS"]
+    assert long_lag[0].details["threshold_working_days"] == str(LONG_LAG_WORKING_DAYS)
+    assert long_lag[0].severity.value == "WARNING"
+    assert [item.relationship_id for item in by_rule[ScheduleCheckRuleId.NON_FINISH_TO_START]] == [
+        "A->B:SS",
+    ], "a Finish to Start link failed the majority test"
+
+
+def test_out_of_sequence_reports_the_activity_once_however_many_predecessors():
+    """Help p.124 counts activities, so two open predecessors are one finding."""
+    source = _source(
+        Activity("A", 1),
+        Activity("B", 1),
+        Activity(
+            "C",
+            1,
+            status=ActivityStatus.IN_PROGRESS,
+            actual_start=date(2026, 10, 4),
+        ),
+        relationships=(Relationship("A", "C"), Relationship("B", "C")),
+    )
+
+    findings = [
+        item
+        for item in evaluate_schedule_checks(source)
+        if item.rule_id is ScheduleCheckRuleId.OUT_OF_SEQUENCE
+    ]
+
+    assert len(findings) == 1
+    assert findings[0].activity_id == "C"
+    assert findings[0].details == {
+        "predecessor_count": 2,
+        "predecessor_ids": "A,B",
+        "status": "In Progress",
+    }
+
+
+def test_dangling_start_and_finish_follow_helps_driving_relationship_types():
+    """Only FS and SS drive a start; only FS and FF drive a finish (Help p.124)."""
+    start_driven = _source(
+        Activity("A", 1),
+        Activity("B", 1),
+        relationships=(Relationship("A", "B", type=RelationshipType.SS),),
+    )
+    finish_driven = _source(
+        Activity("A", 1),
+        Activity("C", 1),
+        relationships=(Relationship("A", "C", type=RelationshipType.FF),),
+    )
+
+    def dangling(source):
+        findings = evaluate_schedule_checks(source)
+        return (
+            sorted(
+                item.activity_id
+                for item in findings
+                if item.rule_id is ScheduleCheckRuleId.DANGLING_START
+            ),
+            sorted(
+                item.activity_id
+                for item in findings
+                if item.rule_id is ScheduleCheckRuleId.DANGLING_FINISH
+            ),
+        )
+
+    # B starts with A, so nothing dangles at the start; A's finish drives no successor.
+    assert dangling(start_driven) == ([], ["A"])
+    # C's finish follows A's, so nothing dangles at the finish; no link drives C's start.
+    assert dangling(finish_driven) == (["C"], [])
+
+
+def test_invalid_progress_dates_are_the_three_help_cases_and_nothing_else():
+    source = _source(
+        # Not started, scheduled to have started before the data date.
+        Activity("A", 1),
+        # In progress with an actual start in the future.
+        Activity(
+            "B",
+            1,
+            status=ActivityStatus.IN_PROGRESS,
+            actual_start=date(2026, 10, 20),
+        ),
+        # Completed after the data date.
+        Activity(
+            "C",
+            1,
+            status=ActivityStatus.COMPLETED,
+            actual_start=date(2026, 10, 5),
+            actual_finish=date(2026, 10, 25),
+        ),
+        # Completed before the data date: Help leaves this out of the analysis.
+        Activity(
+            "D",
+            1,
+            status=ActivityStatus.COMPLETED,
+            actual_start=date(2026, 9, 20),
+            actual_finish=date(2026, 10, 1),
+        ),
+        relationships=(Relationship("D", "A"),),
+        schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
+    )
+    date_result = SimpleNamespace(
+        activities={
+            "A": SimpleNamespace(early_start=date(2026, 10, 2)),
+            "B": SimpleNamespace(early_start=date(2026, 10, 12)),
+            "D": SimpleNamespace(early_start=date(2026, 9, 28)),
+        }
+    )
+
+    findings = [
+        item
+        for item in evaluate_schedule_checks(source, date_result=date_result)
+        if item.rule_id is ScheduleCheckRuleId.INVALID_PROGRESS_DATE
+    ]
+
+    assert [(item.activity_id, item.details["case"]) for item in findings] == [
+        ("A", "SCHEDULED_START_BEFORE_DATA_DATE"),
+        ("B", "ACTUAL_START_AFTER_DATA_DATE"),
+        ("C", "ACTUAL_FINISH_AFTER_DATA_DATE"),
+    ]
+    assert {item.details["data_date"] for item in findings} == {"2026-10-10"}
+
+
+def test_analyses_without_an_input_are_named_instead_of_counting_zero():
+    """A rule that could not run is absent from ``rules`` and present in ``not_run``."""
+    declared = [rule.rule_id.value for rule in SCHEDULE_CHECK_RULES]
+    undated = _source(Activity("A", 1), relationships=())
+    findings = evaluate_schedule_checks(undated)
+
+    # A caller that passes no census still gets every rule listed, as before.
+    plain = build_schedule_check_payload(
+        findings,
+        scope={"tenant_id": "T", "project_id": "P", "project_revision": 1},
+        snapshot_id="S-7",
+        snapshot_hash="a" * 64,
+        calculation_run_identity="b" * 64,
+        population={"activities": 1, "relationships": 0},
+    )
+    assert [rule["rule_id"] for rule in plain["rules"]] == declared
+    assert plain["not_run"] == []
+    assert plain["thresholds"] == {"LONG_LAG_WORKING_DAYS": str(LONG_LAG_WORKING_DAYS)}
+
+    analyses = schedule_check_analyses(undated)
+    assert analyses == (
+        {
+            "rule_id": "INVALID_PROGRESS_DATE",
+            "reason": (
+                "no data date is set, so Help's progress-date cases have no reference date"
+            ),
+        },
+    )
+    reported = build_schedule_check_payload(
+        findings,
+        scope={"tenant_id": "T", "project_id": "P", "project_revision": 1},
+        snapshot_id="S-7",
+        snapshot_hash="a" * 64,
+        calculation_run_identity="b" * 64,
+        population={"activities": 1, "relationships": 0},
+        not_run=analyses,
+    )
+    listed = [rule["rule_id"] for rule in reported["rules"]]
+    assert listed == [value for value in declared if value != "INVALID_PROGRESS_DATE"]
+    assert [entry["rule_id"] for entry in reported["not_run"]] == ["INVALID_PROGRESS_DATE"]
+    assert reported["counts"]["total"] == sum(rule["count"] for rule in reported["rules"])
+
+    # With a data date and calculated dates the analysis runs, so it is listed again.
+    dated = _source(
+        Activity("A", 1),
+        relationships=(),
+        schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
+    )
+    assert schedule_check_analyses(
+        dated, date_result=SimpleNamespace(activities={"A": SimpleNamespace(early_start=date(2026, 10, 1))})
+    ) == ()
+
+
+def test_a_rule_cannot_be_reported_as_both_unanalyzed_and_failing():
+    source = _source(Activity("A", 1), Activity("B", 1), relationships=())
+    findings = evaluate_schedule_checks(source)
+    with pytest.raises(ValueError):
+        build_schedule_check_payload(
+            findings,
+            scope={"tenant_id": "T", "project_id": "P", "project_revision": 1},
+            snapshot_id="S-8",
+            snapshot_hash="c" * 64,
+            calculation_run_identity="d" * 64,
+            not_run=({"rule_id": "OPEN_START", "reason": "claimed unanalyzed"},),
+        )
+
+
+def test_findings_are_stable_and_leave_the_calculation_input_alone():
+    """The check layer reads: same input twice, same report, and no field changed."""
+    source = _source(
+        Activity("A", 1),
+        Activity("B", 1, status=ActivityStatus.IN_PROGRESS),
+        relationships=(Relationship("A", "B", type=RelationshipType.FF, lag=5),),
+        constraints=(ActivityConstraint("A", ConstraintType.MANDATORY_START, date(2026, 10, 30)),),
+        schedule_options=SimpleNamespace(data_date=date(2026, 10, 10)),
+    )
+    before = copy.deepcopy(source.activities)
+    first = evaluate_schedule_checks(source)
+    second = evaluate_schedule_checks(source)
+
+    assert first == second
+    assert source.activities == before
+    assert [item.rule_id.value for item in first] == sorted(
+        [item.rule_id.value for item in first], key=lambda value: _RULE_INDEX[value]
+    )
+
