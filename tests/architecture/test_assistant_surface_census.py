@@ -191,3 +191,42 @@ class TestTheScheduleFamilyIsANamedGap:
         for name in sorted(DEPLOYMENT_ONLY):
             assert f"`{name}`" in table_d[1], name
         assert "deploy" in table_d[1].lower(), "Table D must say why these ids are not on every surface"
+
+
+#: The six ids the surface audit (84216 §4 / U2) records as bootable on an assistant surface but
+#: absent from the deployed composition. The schedule gap above is a whole family missing from both
+#: bootable surfaces; these six are the inverse -- each is reachable on one surface, so the deployed
+#: transport's silence about them is a real parity gap, not an unbuilt tool. Their deployed-side absence
+#: is pinned in ``tests/test_mcp_http_production_composition.py``; here we pin the offline attribution,
+#: so moving one onto the surface it was not measured on fires just as adding one to the builder would.
+DEPLOYED_ABSENT_GAPS = frozenset(
+    {
+        "project.plan.create",
+        "project.comparison",
+        "scenario.simulate_impact",
+        "scenario.read_reflection",
+        "schedule.compare",
+        "progress.read",
+    }
+)
+
+
+class TestTheDeployedAbsentGapFamilyIsNamed:
+    """U2: the six bootable-but-not-deployed ids are a pinned family, not a docstring sentence."""
+
+    def test_every_gap_id_is_reachable_on_exactly_one_assistant_surface(self, surface) -> None:
+        preview, connector = set(surface["preview"]), set(surface["connector"])
+        for name in sorted(DEPLOYED_ABSENT_GAPS):
+            on = (name in preview) + (name in connector)
+            assert on == 1, (
+                f"{name} reachable on {on} assistant surfaces, expected exactly one "
+                f"(preview={name in preview}, connector={name in connector})"
+            )
+
+    def test_project_comparison_is_the_connector_only_member_of_the_gap(self, surface) -> None:
+        preview, connector = set(surface["preview"]), set(surface["connector"])
+        assert "project.comparison" in connector, "Comparisons window id left the connector"
+        assert "project.comparison" not in preview
+        for name in sorted(DEPLOYED_ABSENT_GAPS - {"project.comparison"}):
+            assert name in preview, f"preview-only gap member missing from the preview runtime: {name}"
+            assert name not in connector, f"preview-only gap member leaked onto the connector: {name}"

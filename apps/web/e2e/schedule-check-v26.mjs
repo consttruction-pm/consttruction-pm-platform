@@ -3,7 +3,7 @@
  * Version 26 Tools > Check Schedule acceptance (CB-14).
  *
  * Proves in the real preview that Help p.34's dialog is reachable from the
- * Tools menu and the Tools rail, carries the three Help tabs and the six
+ * Tools menu and the Tools rail, carries the three Help tabs and the thirteen
  * evaluable checks, persists its sheet per user and project, runs the
  * authoritative schedule query when Check Schedule is pressed, divides the
  * engine's own counts by the population the server reports, writes the CSV
@@ -139,14 +139,24 @@ async function dialogState(page) {
       tabs: [...dialog.querySelectorAll("[data-schedule-check-tab]")].map((tab) => tab.getAttribute("data-schedule-check-tab")),
       panels,
       ruleRows: dialog.querySelectorAll("[data-schedule-check-rule]").length,
+      // The "Not offered" block, so a note that names a shipped analysis is caught here
+      // rather than by an operator who believes the checkbox above.
+      unevaluated: [...dialog.querySelectorAll("[data-schedule-check-unevaluated]")].map((note) => ({
+        id: note.getAttribute("data-schedule-check-unevaluated"),
+        text: (note.textContent || "").trim(),
+      })),
       targets: {
         OPEN_START: value("OPEN_START"),
         OPEN_FINISH: value("OPEN_FINISH"),
         NEGATIVE_LAG: value("NEGATIVE_LAG"),
+        LONG_LAG: value("LONG_LAG"),
+        INVALID_PROGRESS_DATE: value("INVALID_PROGRESS_DATE"),
         ACTIVITY_CONSTRAINT: value("ACTIVITY_CONSTRAINT"),
       },
       enabled: {
         OPEN_FINISH: checked("OPEN_FINISH"),
+        LONG_LAG: checked("LONG_LAG"),
+        INVALID_PROGRESS_DATE: checked("INVALID_PROGRESS_DATE"),
         ACTIVITY_CONSTRAINT: checked("ACTIVITY_CONSTRAINT"),
       },
       summary: dialog.querySelector("[data-schedule-check-summary]")?.textContent?.trim() ?? "",
@@ -289,9 +299,20 @@ async function main() {
       assert(state.open, "dialog did not open");
       assert(state.title === "Check Schedule", `dialog title is ${state.title}`);
       assert(state.tabs.join(",") === "relationships,dates,constraints", `tabs are ${state.tabs.join(",")}`);
-      assert(state.ruleRows === 6, `expected six Help checks, saw ${state.ruleRows}`);
+      assert(state.ruleRows === 13, `expected thirteen Help checks, saw ${state.ruleRows}`);
       assert(state.targets.OPEN_FINISH === "10", `OPEN_FINISH default target is ${state.targets.OPEN_FINISH}`);
+      assert(state.targets.LONG_LAG === "5", `LONG_LAG default target is ${state.targets.LONG_LAG}`);
+      assert(state.enabled.LONG_LAG && state.enabled.INVALID_PROGRESS_DATE, "defaults must leave every check on");
       assert(state.enabled.OPEN_FINISH && state.enabled.ACTIVITY_CONSTRAINT, "defaults must leave every check on");
+      // Help p.34 names nineteen analyses. Six of them have no rule in this build, and the
+      // dialog has to say so; the other thirteen are the checkboxes above. An entry that
+      // names a shipped analysis here would contradict the sheet the operator just read.
+      assert(state.unevaluated.length === 4, `the not-offered block lists ${state.unevaluated.length} gaps`);
+      const notOffered = state.unevaluated.map((note) => note.text).join(" | ");
+      for (const shipped of ["Positive Lags", "Long Lags", "Relationship Types", "Out of Sequence", "Dangling", "Invalid Progress"]) {
+        assert(!notOffered.includes(shipped), `the not-offered block still names ${shipped}`);
+      }
+      assert(notOffered.includes("Large Float") && notOffered.includes("baseline"), "the not-offered block lost its reasons");
       assert(state.reportSaveDisabled, "the report download must stay disabled before a run");
       assert(state.projects.length >= 1, "Use Check Schedule parameters from must list the open project");
       await capture(page, "s1-dialog");
@@ -301,7 +322,7 @@ async function main() {
       await openCheckSchedule(page, "rail");
       const again = await dialogState(page);
       assert(again.open, "the rail entry did not open the dialog");
-      return { targets: state.targets, rows: state.ruleRows, projects: state.projects.length };
+      return { targets: state.targets, rows: state.ruleRows, notOffered: state.unevaluated.map((note) => note.id), projects: state.projects.length };
     });
 
     await scenario("S2", "the tab strip switches Help's three tabs without losing the sheet", async () => {
@@ -362,14 +383,26 @@ async function main() {
         if (state.open && !state.summary.startsWith("No report yet")) break;
       }
       assert(state?.open, "dialog closed during the run");
-      assert(state.rows.length === 6, `expected six result rows, saw ${state.rows.length}`);
+      assert(state.rows.length === 13, `expected thirteen result rows, saw ${state.rows.length}`);
       const statuses = state.rows.map((row) => row.status);
       assert(statuses.every((status) => ["pass", "fail", "skipped"].includes(status)), `statuses are ${statuses.join(",")}`);
       const population = /(\d+) activities \/ (\d+) relationships/.exec(state.summary);
       assert(population, `summary does not report the server population: ${state.summary}`);
       assert(Number(population[1]) > 0, "the project must report a positive activity population");
+      // Fail-closed census: the progress-date analysis runs only against a data date. When
+      // the engine could not run it, the row must carry the engine's reason and show no
+      // percentage; a bare zero would read as "checked and clean".
+      const progress = state.rows.find((row) => row.rule === "INVALID_PROGRESS_DATE");
+      assert(progress, "the Invalid Progress Dates row is missing from the report");
+      if (progress.status === "skipped") {
+        const reason = progress.cells[5].replace(/^Not checked/, "").trim();
+        assert(reason.length > 0, `an unrun analysis must state why, saw "${progress.cells[5]}"`);
+        assert(progress.cells[3] === "—", `an unrun analysis shows no percentage, saw "${progress.cells[3]}"`);
+      } else {
+        assert(progress.cells[2].length > 0, "a run analysis reports its count");
+      }
       const graded = state.rows.filter((row) => row.status !== "skipped");
-      assert(graded.length >= 4, `expected graded rows, saw ${graded.length}`);
+      assert(graded.length >= 10, `expected graded rows, saw ${graded.length}`);
       // The engine answered for this exact run: the query was really posted.
       assert(apiCalls.filter((call) => call.kind === "request").length > before, "no schedule query was posted");
       const answered = apiCalls.filter((call) => call.kind === "response" && call.status === 200);
@@ -394,8 +427,8 @@ async function main() {
       assert(files.length === 1, `expected one downloaded report, saw ${files.length}`);
       const text = readFileSync(join(downloadDir, files[0]), "utf8");
       const lines = text.split(/\r?\n/).filter((line) => line.length > 0);
-      assert(/^Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result$/.test(lines[0]), `unexpected header ${lines[0]}`);
-      assert(lines.length === 7, `expected six parameter rows, saw ${lines.length - 1}`);
+      assert(/^Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result,Not analysed reason$/.test(lines[0]), `unexpected header ${lines[0]}`);
+      assert(lines.length === 14, `expected thirteen parameter rows, saw ${lines.length - 1}`);
       assert(text.includes("Logic - Activities missing predecessors"), "the report lost Help's parameter names");
       assert(/,pass|,fail|,skipped/.test(text), "the report carries no graded result");
       copyFileSync(join(downloadDir, files[0]), join(evidenceDir, files[0]));

@@ -200,7 +200,7 @@ function identityTree({ engineeringOption = true } = {}) {
   const statusbar = new El("footer", { class: "statusbar" }, [
     new El("span", { class: "statusbar__demo" }),
   ]);
-  const screenLink = new El("a", { href: "#/engineering/gantt" });
+  const screenLink = new El("a", { href: "#/engineering/costs" });
   const view = new El("main", { id: "view" }, [screenLink]);
   const root = new El("body", {}, [topbar, rail, view, statusbar]);
   return { root, rail, select, engineeringLink, statusbar, screenLink };

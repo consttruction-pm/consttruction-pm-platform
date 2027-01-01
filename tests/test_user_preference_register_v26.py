@@ -55,6 +55,7 @@ from pathlib import Path
 import pytest
 
 from construction_pm.administration_api import APPLICATION_PREFERENCE_FIELDS
+from construction_pm.administration_persistence import CONSENT_STATUS_UNRESPONDED
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
 
@@ -457,13 +458,27 @@ def test_the_email_button_records_the_request_and_still_sends_nothing() -> None:
     runtime = _preview()
     try:
         admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"]).session_id
+        # The audience is the grid the administrator was looking at, so it is read from the same
+        # route rather than assumed here: ch.12's Email names the rows whose Status is Rejected or
+        # Not Responded, and the preview's directory now carries the projected personas
+        # (src/construction_pm/preview/identity_accounts.py), so the tab has people to name.
+        grid_status, grid_body = _request(
+            runtime.app, "GET", f"{BASE}/consent/acceptance?consent_type=add_users", cookie=admin)
+        assert grid_status == 200, grid_body[:300]
+        audience = [
+            str(row["user_id"]) for row in json.loads(grid_body)["rows"]
+            if row["status"] in ("rejected", CONSENT_STATUS_UNRESPONDED)
+        ]
+        assert audience, "the acceptance grid named nobody, so this leg would prove nothing"
+
         status, body = _request(runtime.app, "POST", f"{BASE}/consent/email",
                                 body={"consent_type": "add_users"}, cookie=admin)
         assert status == 200, body[:300]
         receipt = json.loads(body)
         assert receipt["emailed"] is False and receipt["delivered"] is False, receipt
         assert receipt["transport"] == "none", receipt
-        assert receipt["recipients"] == len(receipt["recipient_ids"]) == 0, receipt
+        assert receipt["recipients"] == len(receipt["recipient_ids"]) == len(audience), receipt
+        assert receipt["recipient_ids"] == audience, receipt
         # The receipt's key set is pinned rather than searched, because the claim is that a mail
         # profile's fields are absent: ``transport`` is the key that says nothing was carried, and a
         # substring rule would have to be written around it to be true.

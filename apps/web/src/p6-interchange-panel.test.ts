@@ -7,6 +7,7 @@ import {
   renderInterchangeExportResult,
   renderInterchangeImportResult,
   renderInterchangePanel,
+  renderMappingsSummaryText,
 } from "./p6-interchange-panel.js";
 
 const ACTIVITIES = [
@@ -21,6 +22,8 @@ test("interchange panel exposes export and import with bilingual labels", () => 
   assert.match(en, /data-interchange-export/);
   assert.match(en, /data-interchange-import/);
   assert.match(en, /data-interchange-activity-count="2"/);
+  assert.match(en, /data-interchange-mappings/);
+  assert.doesNotMatch(en, /\(registered mapping\)/, "the panel must not statically claim a mapping is registered");
   assert.match(en, /does not change activities/);
   assert.doesNotMatch(en, /Oracle|Primavera|\bP6\b|https?:\/\//i);
 
@@ -111,4 +114,52 @@ test("server errors map to explicit permission, session, mapping and request sta
   );
   assert.match(describeInterchangeError("INVALID_XML", labels), /rejected this document/);
   assert.match(describeInterchangeError("NETWORK_ERROR", labels), /could not be reached/);
+});
+
+test("F-14: the mappings summary reflects the server count and never leaks the format enum", () => {
+  const en = getInterchangePanelLabels("en");
+  const fa = getInterchangePanelLabels("fa");
+
+  const twoActiveOne = {
+    count: 2,
+    active: 1,
+    mappings: [
+      { mappingId: "m1", subjectArea: "Activity", status: "ACTIVE" },
+      { mappingId: "m2", subjectArea: "Relationship", status: "DRAFT" },
+    ],
+  };
+  const line = renderMappingsSummaryText(twoActiveOne, en);
+  assert.equal(line, "2 field mappings registered · 1 active");
+
+  // A registered mapping that is not yet active drops the active clause entirely.
+  const noneActive = {
+    count: 2,
+    active: 0,
+    mappings: [
+      { mappingId: "m1", subjectArea: "Activity", status: "DRAFT" },
+      { mappingId: "m2", subjectArea: "Relationship", status: "DRAFT" },
+    ],
+  };
+  assert.equal(renderMappingsSummaryText(noneActive, en), "2 field mappings registered");
+  assert.doesNotMatch(renderMappingsSummaryText(noneActive, en), /active/);
+
+  // An empty registry is reported honestly instead of the old hardcoded claim.
+  const empty = { count: 0, active: 0, mappings: [] };
+  assert.equal(
+    renderMappingsSummaryText(empty, en),
+    "No provider mapping is registered for this project.",
+  );
+
+  // Persian label set produces the localized line.
+  assert.equal(
+    renderMappingsSummaryText({ ...twoActiveOne, count: 3, active: 2 }, fa),
+    "3 نگاشت فیلد ثبت‌شده · 2 فعال",
+  );
+
+  // The provider format enum and upstream product names never reach the panel.
+  for (const summary of [twoActiveOne, noneActive, empty]) {
+    for (const labels of [en, fa]) {
+      assert.doesNotMatch(renderMappingsSummaryText(summary, labels), /PRIMAVERA|Oracle|Primavera|\bP6\b/i);
+    }
+  }
 });

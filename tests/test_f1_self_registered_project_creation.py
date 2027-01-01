@@ -541,11 +541,11 @@ def test_step_75_is_landed_and_a_newer_step_may_follow_it():
     assert step.version == 75
     assert step.revision == 1
     assert step.run is _initialize_identity_self_registered_column
-    # The step keeps its number once landed; the portfolio-selection step (76) was appended
-    # after it, so this asserts the position a landed row cannot lose rather than a tail that
-    # every later deployment step would break.
+    # The step keeps its number once landed; the four AI steps (76-79) and the
+    # portfolio-selection step (80) were appended after it, so this asserts the position a
+    # landed row cannot lose rather than a tail that every later step would break.
     assert PRODUCTION_STEPS[74] is step
-    assert PRODUCTION_STEPS[75].name == "portfolio-selection-session-table"
+    assert PRODUCTION_STEPS[79].name == "portfolio-selection-session-table"
     # The registry stays contiguous and a landed step never moves.
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
