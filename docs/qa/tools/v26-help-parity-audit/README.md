@@ -613,6 +613,58 @@ artifact.
   cell order. The stateless twin `HARNESS_NAME` answers the yes/no question now; measured before and after on the
   same planted repository.
 
+## WT-003: a pre-stamp artifact's death record was being booked as a product failure
+
+* What the register said, measured against the CI reports the same rows quote. `administration-v26` and
+  `exchange-v26` booked the leg from run 51858102549 on `152042083` as "2 scenarios, 0 pass / 2 fail ... ids
+  01,administration-aborted. Red because 2 scenario(s) recorded as failed", and `tools005-summary-periods-v26`
+  booked its December-24 leg as "3 scenarios, 1 pass / 2 fail ... ids
+  S1,S2,tools005-summary-periods-aborted". Those runs predate the shared stamp WT-002 introduced, so their reports
+  carry the harness's own teardown death *inside* `scenarios` rather than in a separate `aborts` list, and the
+  booking instrument scored that entry as a leg: administration and exchange have one failing scenario (`01`), not
+  two, and tools005 has one red leg (`S2`) beside a passing `S1`, not two red. For the first two the death's error
+  is the failing scenario's error byte for byte; for tools005 it is the same first line with the stack stripped
+  (`WAIT_TIMEOUT: preference save past revision 0`). Both tools005 legs of that day are tracked and agree on the
+  shape; the level now names run 51478989663, because that is the leg whose Actions dispatch head is the head the
+  sentence names - 51484082146's report says `78de3204c1dd` while the captured map says it was dispatched at
+  `a42cf01de`, and a pairing the register's own gate can disprove is not one to publish.
+* What the instrument does now. It reads the abort rule from the witness boot -
+  `apps/web/e2e/witness-boot.mjs:81` and `apps/web/e2e/witness-boot.mjs:99`, imported at
+  `docs/qa/tools/v26-help-parity-audit/scenario-register-row-sync.mjs:90` and refused outright with
+  `SYNC ABORT witness_boot_exports=missing` if the boot ever stops exporting it - and it keeps no copy of its own.
+  Counts, the `ids` list and `first_failure` are computed over product legs only; the death is published in its own
+  clause; and where the artifact's declared tally differs from the product legs by exactly the number of deaths it
+  carries, the sentence says so (`declared failed=2 counts the run's own death record among the legs; the product
+  legs are 1`) instead of leaving a reader to reconcile two numbers. The relation between a death and the leg beside
+  it is measured per artifact in three shapes - byte-for-byte, first line without the stack, or a refusal no product
+  leg carries - because one typed clause would have been wrong for the artifact this unit commits.
+* Three falsifications joined the control (`legacy_abort_is_not_a_product_leg`,
+  `abort_error_relation_is_measured`, `legacy_death_with_green_legs_stays_refused`), which takes the planted floor
+  from 23 to 26; a floor left at 23 would pass a sync that lost the split entirely, and the third plant is the shape
+  where losing it would certify a walk that never reached its teardown. The six places that quote that number moved
+  with it: `tests/test_witness_attribution.py`, `tests/test_activity_dialog_booking.py`,
+  `tests/test_monitor_thresholds_booking.py`, `tests/test_dissolve_register_booking.py`,
+  `tests/test_workspace_responsive_booking.py` and `tests/test_e2e_harness_register_census.py`.
+* The re-booking: the three superseded history levels now say what their artifacts say - administration and exchange
+  "1 scenarios, 0 pass / 1 fail; ids 01", tools005 "2 scenarios, 1 pass / 1 fail; ids S1,S2" - each prefixed with the
+  run it belongs to and ending with a pointer to the report, which is tracked under
+  `docs/workspace/evidence/<spec>-ci-<run>/`. No live verdict changed: all three rows still read VERIFIED on the
+  later runs their status cells cite. The acceptance clauses the original scoring units wrote moved verbatim, so the
+  only words that changed are the counts and the cause.
+* `tests/test_legacy_abort_rebooking.py` carries 16 legs over the four tracked reports (16 passed): the
+  reports are tracked and each holds exactly one teardown death, the booked levels name the death apart and keep it
+  out of the `ids` list, every re-booked level reproduces byte-for-byte through the instrument from its own artifact
+  given only the acceptance clause the row already carried, the published error relation is the one this test
+  computes from the raw JSON for all four legs, each cited run is the one the captured map says was dispatched at
+  the head the level names, the sync holds no copy of the boot's rule, and the control still refuses 26 of 26.
+* Limits, recorded: the split trusts the boot's three marks (an id ending `-aborted`, a name containing `teardown`, a
+  status that is not `pass`), so a pre-stamp artifact whose death lost the word `teardown` would read as a product
+  leg again - none of the four tracked legs does, and the new test asserts each has exactly one. A pre-stamp run
+  cannot be re-executed, so the only evidence is the committed report; that is why this unit tracks them rather than
+  describing them. The re-booked levels changed one derived table and left the other two alone: with the edits applied
+  `register-path-claims.mjs --check` still prints 399 ledger cites, `key-head-claims.mjs --check` still prints 54
+  tokens all `ACCEPTED`, and the prose table moves 783 to 786 for the three boot cites this section adds.
+
 ## Known instrument limits (recorded, not hidden)
 
 * Two halves of KB-07's head legs cannot run in CI either, and skip by name: head states are git facts, so on a

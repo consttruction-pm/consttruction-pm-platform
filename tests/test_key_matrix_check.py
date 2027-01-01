@@ -1508,7 +1508,7 @@ def _md_claims() -> list[list[str]]:
 def test_the_path_claims_table_matches_the_committed_register() -> None:
     """COV-04: every file a ledger names is one a reader can open, and the table says how it was settled.
 
-    ``--check`` re-scans the five source ledgers cell by cell, resolves each of the 396 cites the published registers
+    ``--check`` re-scans the five source ledgers cell by cell, resolves each of the 399 cites the published registers
     print against ``git ls-files``, and refuses two things at once: a table that has drifted from that derivation, and
     any cite in a state outside full-path / suffix-unique / basename-unique / cell-qualified. Before this unit the
     measurement was 22 refuses - 18 bare ``pages.txt`` cites in cells that name none of the six corpora that file is

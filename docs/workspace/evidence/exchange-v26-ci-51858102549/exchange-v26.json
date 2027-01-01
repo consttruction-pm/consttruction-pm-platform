@@ -1,0 +1,35 @@
+{
+  "contract": "cubi-exchange-v26.v1",
+  "baseUrl": "http://127.0.0.1:37059",
+  "gitHead": "152042083ac1bb44feb5c8068414869dd258a712",
+  "testedCodeSha": "152042083ac1bb44feb5c8068414869dd258a712",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-25T22:35:13.803Z",
+  "crewId": "E2E-XCH-CREW-MY3KJDAZ",
+  "childId": "E2E-XCH-CHILD-MY3KJDAZ",
+  "idempotencyKey": "e2e-exchange-MY3KJDAZ",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs,calendars,relationships,constraints,code_definitions,code_assignments,udf_definitions,udf_values,baselines,baseline_activity_values,roles versus registry activities,resources,risks,wbs,assignments,costs\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:78:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:324:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:89:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:314:5)",
+      "id": "01",
+      "name": "کاتالوگ مجموعه‌های داده و خروجی منابع از مخزن مرجع خوانده می‌شود",
+      "status": "fail",
+      "at": "2026-12-25T22:35:18.249Z"
+    },
+    {
+      "id": "exchange-aborted",
+      "name": "the run reaches its teardown without throwing",
+      "status": "fail",
+      "at": "2026-12-25T22:35:18.249Z",
+      "error": "Error: ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs,calendars,relationships,constraints,code_definitions,code_assignments,udf_definitions,udf_values,baselines,baseline_activity_values,roles versus registry activities,resources,risks,wbs,assignments,costs\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:78:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:324:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:89:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:314:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "failed",
+  "error": "Error: ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs,calendars,relationships,constraints,code_definitions,code_assignments,udf_definitions,udf_values,baselines,baseline_activity_values,roles versus registry activities,resources,risks,wbs,assignments,costs\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:78:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:324:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:89:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/exchange-v26.mjs:314:5)",
+  "passed": 0,
+  "failed": 2
+}

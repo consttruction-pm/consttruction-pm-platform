@@ -133,11 +133,12 @@ def test_the_instrument_refuses_a_shadowed_status_and_a_stacked_cause():
         f"--head={payload['gitHead']}", f"--run={run}", f"--only={SPEC}", control=True,
     )
     assert proc.returncode == 0, (proc.returncode, proc.stdout[-700:])
-    # HS-027 raised this instrument's floor from fourteen falsifications to nineteen, and WT-002's one plus HS-028's three raised it
-    # to twenty-three; the sentence and the verdict list below are the same claim, so both move with it.
-    assert "all 23 planted falsifications were refused" in proc.stdout, proc.stdout[-700:]
+    # HS-027 raised this instrument's floor from fourteen falsifications to nineteen, WT-002's one plus HS-028's three took it
+    # to twenty-three, and WT-003's three pre-stamp readings take it to twenty-six; the sentence and the verdict list below
+    # are the same claim, so both move with it.
+    assert "all 26 planted falsifications were refused" in proc.stdout, proc.stdout[-700:]
     verdicts = {l.split()[1]: l for l in proc.stdout.splitlines() if l.startswith("CONTROL ") and "caught=" in l}
-    assert len(verdicts) == 23, sorted(verdicts)
+    assert len(verdicts) == 26, sorted(verdicts)
     for tag in ("shadowed_scenario_status", "dangling_fixed_suffix"):
         assert verdicts[tag].endswith("caught=true") or " caught=true " in verdicts[tag], verdicts[tag]
 

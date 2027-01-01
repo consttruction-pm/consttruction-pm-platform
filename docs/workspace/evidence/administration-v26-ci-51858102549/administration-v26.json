@@ -1,0 +1,35 @@
+{
+  "contract": "cubi-administration-v26.v1",
+  "baseUrl": "http://127.0.0.1:44983",
+  "gitHead": "152042083ac1bb44feb5c8068414869dd258a712",
+  "testedCodeSha": "152042083ac1bb44feb5c8068414869dd258a712",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-25T22:35:16.710Z",
+  "categoryEntry": "E2E-CAT-MY3KJHV4",
+  "idempotentEntry": "E2E-IDEM-MY3KJHV4",
+  "periodId": "E2E-PERIOD-MY3KJHV4",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: tabs [{\"key\":\"preferences\",\"selected\":\"true\",\"label\":\"Preferences\"},{\"key\":\"application-preferences\",\"selected\":\"false\",\"label\":\"Application-Wide Defaults\"},{\"key\":\"industry\",\"selected\":\"false\",\"label\":\"Industry\"},{\"key\":\"data-limits\",\"selected\":\"false\",\"label\":\"Data Limits\"},{\"key\":\"id-lengths\",\"selected\":\"false\",\"label\":\"ID Lengths\"},{\"key\":\"time-periods\",\"selected\":\"false\",\"label\":\"Time Periods\"},{\"key\":\"exception-sites\",\"selected\":\"false\",\"label\":\"Exception Site List\"},{\"key\":\"categories\",\"selected\":\"false\",\"label\":\"Admin Categories\"},{\"key\":\"dictionaries\",\"selected\":\"false\",\"label\":\"Dictionaries\"},{\"key\":\"currencies\",\"selected\":\"false\",\"label\":\"Currencies\"},{\"key\":\"udfs\",\"selected\":\"false\",\"label\":\"User Defined Fields\"},{\"key\":\"users\",\"selected\":\"false\",\"label\":\"Users\"},{\"key\":\"security\",\"selected\":\"false\",\"label\":\"Security Profiles\"},{\"key\":\"matrix\",\"selected\":\"false\",\"label\":\"Permission Matrix\"},{\"key\":\"calendars\",\"selected\":\"false\",\"label\":\"Financial Period Calendars\"},{\"key\":\"periods\",\"selected\":\"false\",\"label\":\"Financial Periods\"},{\"key\":\"consent\",\"selected\":\"false\",\"label\":\"Consent Notice\"},{\"key\":\"consent-status\",\"selected\":\"false\",\"label\":\"Status of User Acceptance\"},{\"key\":\"audit\",\"selected\":\"false\",\"label\":\"Audit History\"}]\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:82:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:348:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:93:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:344:5)",
+      "id": "01",
+      "name": "ترجیحات پیش‌فرض، چهار زبانه و ماتریس مشتق‌شده از سیاست مرجع خوانده می‌شود",
+      "status": "fail",
+      "at": "2026-12-25T22:35:21.079Z"
+    },
+    {
+      "id": "administration-aborted",
+      "name": "the run reaches its teardown without throwing",
+      "status": "fail",
+      "at": "2026-12-25T22:35:21.079Z",
+      "error": "Error: ASSERTION_FAILED: tabs [{\"key\":\"preferences\",\"selected\":\"true\",\"label\":\"Preferences\"},{\"key\":\"application-preferences\",\"selected\":\"false\",\"label\":\"Application-Wide Defaults\"},{\"key\":\"industry\",\"selected\":\"false\",\"label\":\"Industry\"},{\"key\":\"data-limits\",\"selected\":\"false\",\"label\":\"Data Limits\"},{\"key\":\"id-lengths\",\"selected\":\"false\",\"label\":\"ID Lengths\"},{\"key\":\"time-periods\",\"selected\":\"false\",\"label\":\"Time Periods\"},{\"key\":\"exception-sites\",\"selected\":\"false\",\"label\":\"Exception Site List\"},{\"key\":\"categories\",\"selected\":\"false\",\"label\":\"Admin Categories\"},{\"key\":\"dictionaries\",\"selected\":\"false\",\"label\":\"Dictionaries\"},{\"key\":\"currencies\",\"selected\":\"false\",\"label\":\"Currencies\"},{\"key\":\"udfs\",\"selected\":\"false\",\"label\":\"User Defined Fields\"},{\"key\":\"users\",\"selected\":\"false\",\"label\":\"Users\"},{\"key\":\"security\",\"selected\":\"false\",\"label\":\"Security Profiles\"},{\"key\":\"matrix\",\"selected\":\"false\",\"label\":\"Permission Matrix\"},{\"key\":\"calendars\",\"selected\":\"false\",\"label\":\"Financial Period Calendars\"},{\"key\":\"periods\",\"selected\":\"false\",\"label\":\"Financial Periods\"},{\"key\":\"consent\",\"selected\":\"false\",\"label\":\"Consent Notice\"},{\"key\":\"consent-status\",\"selected\":\"false\",\"label\":\"Status of User Acceptance\"},{\"key\":\"audit\",\"selected\":\"false\",\"label\":\"Audit History\"}]\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:82:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:348:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:93:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:344:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "failed",
+  "error": "Error: ASSERTION_FAILED: tabs [{\"key\":\"preferences\",\"selected\":\"true\",\"label\":\"Preferences\"},{\"key\":\"application-preferences\",\"selected\":\"false\",\"label\":\"Application-Wide Defaults\"},{\"key\":\"industry\",\"selected\":\"false\",\"label\":\"Industry\"},{\"key\":\"data-limits\",\"selected\":\"false\",\"label\":\"Data Limits\"},{\"key\":\"id-lengths\",\"selected\":\"false\",\"label\":\"ID Lengths\"},{\"key\":\"time-periods\",\"selected\":\"false\",\"label\":\"Time Periods\"},{\"key\":\"exception-sites\",\"selected\":\"false\",\"label\":\"Exception Site List\"},{\"key\":\"categories\",\"selected\":\"false\",\"label\":\"Admin Categories\"},{\"key\":\"dictionaries\",\"selected\":\"false\",\"label\":\"Dictionaries\"},{\"key\":\"currencies\",\"selected\":\"false\",\"label\":\"Currencies\"},{\"key\":\"udfs\",\"selected\":\"false\",\"label\":\"User Defined Fields\"},{\"key\":\"users\",\"selected\":\"false\",\"label\":\"Users\"},{\"key\":\"security\",\"selected\":\"false\",\"label\":\"Security Profiles\"},{\"key\":\"matrix\",\"selected\":\"false\",\"label\":\"Permission Matrix\"},{\"key\":\"calendars\",\"selected\":\"false\",\"label\":\"Financial Period Calendars\"},{\"key\":\"periods\",\"selected\":\"false\",\"label\":\"Financial Periods\"},{\"key\":\"consent\",\"selected\":\"false\",\"label\":\"Consent Notice\"},{\"key\":\"consent-status\",\"selected\":\"false\",\"label\":\"Status of User Acceptance\"},{\"key\":\"audit\",\"selected\":\"false\",\"label\":\"Audit History\"}]\n    at assert (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:82:25)\n    at file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:348:7\n    at async scenario (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:93:22)\n    at async main (file:///home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/administration-v26.mjs:344:5)",
+  "passed": 0,
+  "failed": 2
+}
