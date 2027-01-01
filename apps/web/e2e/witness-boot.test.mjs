@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ensurePreview, stampWitnessReport, witnessGateStatus } from "./witness-boot.mjs";
+import { ensurePreview, isWitnessAbort, splitWitnessAborts, stampWitnessReport, witnessGateStatus } from "./witness-boot.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /**
@@ -903,4 +903,174 @@ test("the bail rule fires on the two leaks it was written for", () => {
     "bail() that leaves the pipes open must be refused",
   );
   assert.deepEqual(chromeBailFindings(source), [], "the repaired file must read clean");
+});
+
+/**
+ * WT-002 — a walk that died on the way to its teardown reported that death as a scenario, so the register's `ids`
+ * cell named a leg no Help page and no contract request has: `administration-v26` booked
+ * "ids 01,administration-aborted", `exchange-v26` booked "ids 01,exchange-aborted", and
+ * `tools005-summary-periods-v26` booked "ids S1,S2,tools005-summary-periods-aborted".
+ *
+ * Three things have to hold at once, because each is a different way this repair could turn into a lie. The record
+ * has to leave `scenarios` (that is the ledger's problem). It has to arrive somewhere a reader can see it
+ * (otherwise the stamp has only hidden a red). And the run has to stay red (otherwise a crash that happened after
+ * the last leg passed would certify a witness that never finished). The third is the one that would buy green, and
+ * it is checked with a fixture whose every leg passes.
+ */
+const ABORT_SHAPE = {
+  id: "walk-aborted",
+  name: "the run reaches its teardown without throwing",
+  status: "fail",
+  error: "PAGE_CRASHED: target closed",
+};
+
+test("an abort is read by the three marks together, so a product leg about aborting stays a leg", () => {
+  assert.equal(isWitnessAbort(ABORT_SHAPE), true, "the shape the corpus writes is no longer recognised, so the stamp would publish it as a scenario");
+  // A harness owns its id namespace, so a leg may legitimately be about cancelling: one mark alone would file a
+  // real product observation under harness noise, which is the same defect aimed the other way.
+  const legs = [
+    { id: "07", name: "abort on confirm leaves the row untouched", status: "fail" },
+    { id: "08-abort", name: "the request is cancelled mid-flight", status: "fail" },
+    { id: "09", name: "the teardown menu closes on Escape", status: "pass" },
+    // The phase key is what the stamp writes on the way out. Read as an input, it would re-classify any future leg
+    // that names the phase it measured, and the witness would stop being a map of the walk in the other direction.
+    { id: "10", name: "the toolbar repaints in the teardown phase", status: "fail", phase: "details" },
+  ];
+  for (const leg of legs) assert.equal(isWitnessAbort(leg), false, `${leg.id}: a product leg is read as the harness's own death`);
+  // A pass is never an abort, whatever it is called - the mark that keeps a green leg that mentions both words in
+  // the ledger. The gate's own vocabulary says the same thing (`ci-witness-verdict.mjs`: anything not "pass").
+  for (const entry of [null, undefined, "walk-aborted", 7, { id: "walk-aborted" }, { name: "the teardown", status: "fail" }]) {
+    assert.equal(isWitnessAbort(entry), false, `${JSON.stringify(entry)} is not a scenario record at all`);
+  }
+});
+
+test("the stamp moves the death record out of scenarios, publishes it, and keeps the run red", () => {
+  const legs = [{ id: "01", name: "the dialog opens", status: "pass" }, { id: "02", name: "the row repaints", status: "pass" }];
+  const scenarios = [...legs, ABORT_SHAPE];
+  const report = { contract: "walk", scenarios };
+  stampWitnessReport(report, scenarios);
+  assert.deepEqual(report.scenarios, legs, "the death record is still being published as a scenario the register can cite");
+  assert.equal(report.aborted, 1, "the artifact stopped saying the run aborted, which is a hidden red, not a repair");
+  assert.deepEqual(report.aborts, [{ ...ABORT_SHAPE, phase: "teardown" }], "the record arrived without the reason it was moved");
+  // The counters have to describe the list the verdict instrument recomputes them from, or the gate refuses the
+  // artifact for `passed_counter_mismatch` and the real reason never reaches the reader.
+  assert.equal(report.passed, 2);
+  assert.equal(report.failed, 0);
+  assert.equal(report.status, "failed", "a walk that never reached its teardown must not be stamped passed over green legs");
+  assert.equal(witnessGateStatus(report.scenarios, report.aborts), "failed");
+});
+
+test("the stamp loses the crash and nothing else, on every shape a harness can hand it", () => {
+  // Only the death record: an empty leg list is not a pass, and it must not read as one because the abort moved.
+  const alone = stampWitnessReport({ contract: "x", scenarios: [ABORT_SHAPE] }, [ABORT_SHAPE]);
+  assert.deepEqual(alone.scenarios, []);
+  assert.equal(alone.aborted, 1);
+  assert.equal(alone.passed, 0);
+  assert.equal(alone.failed, 0);
+  assert.equal(alone.status, "failed");
+  assert.equal(witnessGateStatus(alone.scenarios, alone.aborts), "failed", "an aborted run with no legs reads as anything but a failure");
+  // A harness that already published the record itself gets one abort, not two: the id is unique in its own
+  // namespace, so the same death reaching the stamp twice is one event seen twice.
+  const carried = { contract: "x", scenarios: [{ id: "01", status: "pass" }, ABORT_SHAPE], aborts: [ABORT_SHAPE] };
+  stampWitnessReport(carried, carried.scenarios);
+  assert.equal(carried.aborted, 1, `the crash was counted ${carried.aborted} times`);
+  assert.equal(carried.passed, 1);
+  // Stamping twice is the shape of a harness with two exit paths. Neither pass may invent a leg or lose a death.
+  const twice = { contract: "x", scenarios: [{ id: "01", status: "pass" }, ABORT_SHAPE] };
+  stampWitnessReport(twice, twice.scenarios);
+  const after = JSON.parse(JSON.stringify(twice));
+  stampWitnessReport(twice, twice.scenarios);
+  assert.deepEqual(twice, after, "the second stamp changed the artifact, so the two exits do not agree");
+  assert.equal(twice.aborted, 1);
+  assert.equal(twice.status, "failed");
+  // And a list that is not a list at all: no legs, no aborts, and a verdict the gate cannot read as green.
+  const empty = stampWitnessReport({ contract: "x" }, undefined);
+  assert.deepEqual(empty.scenarios, []);
+  assert.equal(empty.aborted, 0);
+  assert.equal(empty.status, "no_scenarios");
+});
+
+/**
+ * The debt, named rather than counted away. Every harness here still writes its death record into the scenario
+ * list and relies on the shared stamp to move it; the repair each one needs is to push into `aborts` instead, and
+ * when one does this list has to shrink or the guard goes red. It is pinned both ways for the reason the
+ * `LATE_RELEASE` list above is: a count that only ever grows notices neither the new offender nor the fix.
+ */
+const ABORT_IN_SCENARIOS = [
+  "activity-group-sort-v26",
+  "activity-suspend-resume-v26",
+  "activity-table-font-v26",
+  "activity-wbs-band-v26",
+  "administration-v26",
+  "backup-v26",
+  "context-menus-v26",
+  "cost-capture-v26",
+  "edit-find-v26",
+  "edit-replace-v26",
+  "exchange-v26",
+  "launcher-reference-project",
+  "project-register-v26",
+  "ref001-register-columns-v26",
+  "register-context-menus-v26",
+  "res007-d6-project-link-v26",
+  "res007-interval-preference-v26",
+  "suspend-resume-v26",
+  "tools005-summary-periods-v26",
+  "wbs-cut-copy-paste-v26",
+  "wbs-hierarchy-v26",
+  "wbs-milestone-row-names-v26",
+  "wbs-status-milestones-v26",
+  "workspace-canonical-v26",
+];
+
+/** Which of these harness sources push an id ending `-aborted` into the scenario list, across a line break too. */
+function abortPushing(sources) {
+  const found = [];
+  for (const [name, src] of sources) {
+    const lines = src.split("\n");
+    for (let i = 0; i < lines.length; i += 1) {
+      if (!/scenarios\.push\(/.test(lines[i]) || /^\s*(?:\/\/|\*)/.test(lines[i])) continue;
+      const window = lines.slice(i, i + 4).join(" ");
+      // Both halves are needed: the call has to be the scenario list's, and the id it names has to carry the mark.
+      // Prose above a `scenarios.push({ id: "01" … })` that mentions a sibling's abort is the shape this refuses.
+      if (/-aborted/.test(window) && /id:\s*(?:"[^"]*|-aborted"|`[^`]*-aborted`)/.test(window)) {
+        found.push(name);
+        break;
+      }
+    }
+  }
+  return found.sort();
+}
+
+function harnessSources() {
+  return readdirSync(here)
+    .filter((file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs") && !file.endsWith(".diag.mjs") && file !== "witness-boot.mjs")
+    .map((file) => [file.replace(/\.mjs$/, ""), read(file)]);
+}
+
+test("the harnesses that still book their crash as a scenario are pinned, and the list only shrinks", () => {
+  const measured = abortPushing(harnessSources());
+  assert.deepEqual(
+    measured,
+    [...ABORT_IN_SCENARIOS].sort(),
+    `the corpus no longer matches the pinned debt list: measured ${measured.join(", ") || "none"} (pinned ${ABORT_IN_SCENARIOS.length})`,
+  );
+  // Vacuity, the other direction: the predicate has to fire on a shape it has not seen, or a harness that starts
+  // writing the record on a line of its own joins the corpus without joining the list.
+  const planted = [
+    "async function main() {",
+    "  try { walk(); } catch (error) {",
+    "    scenarios.push({",
+    '      id: "planted-aborted",',
+    '      name: "the run reaches its teardown without throwing",',
+    '      status: "fail",',
+    "    });",
+    "  }",
+    "}",
+  ].join("\n");
+  assert.deepEqual(abortPushing([["planted-witness-v26", planted]]), ["planted-witness-v26"], "a multi-line abort push escaped the census");
+  // And it stays quiet on the two shapes that are not the debt: a leg that merely mentions an abort, and a harness
+  // that already publishes the record where it belongs.
+  assert.deepEqual(abortPushing([["clean-v26", 'scenarios.push({ id: "07", name: "abort on confirm", status: "fail" });']] ), []);
+  assert.deepEqual(abortPushing([["fixed-v26", "aborts.push({ id: \"fixed-aborted\", name: \"the run reaches its teardown without throwing\", status: \"fail\" });"]]), []);
 });
