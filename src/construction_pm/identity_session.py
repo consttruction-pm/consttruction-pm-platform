@@ -232,6 +232,13 @@ class IdentityUser:
     # column, in which case the type is derived from the stored role tokens until
     # the migration rewrites it; a registered account is always a Pro User.
     account_type: str = ""
+    # True only for an account that created itself through ``POST /api/signup``. The
+    # sign-up flow is the sole writer, so an account an administrator provisioned in
+    # the Users window is False whatever its login looks like. It is the durable form
+    # of the recorded decision's "owns its personal space": the account has no
+    # organization behind it and the ``viewer`` token the flow stamps is a default,
+    # not an assigned profile.
+    self_registered: bool = False
 
     @property
     def effective_account_type(self) -> str:
@@ -593,6 +600,10 @@ class IdentityService:
             roles=user.roles,
             expires_at=stored.expires_at,
             account_type=user.effective_account_type,
+            # Carried from the authoritative user row, exactly like the account type
+            # above, so the personal-space fact cannot be supplied by the request and
+            # an administrator-provisioned account keeps being judged by its profile.
+            self_registered=user.self_registered,
         )
 
     def csrf_for(self, token: str) -> str:
@@ -653,7 +664,7 @@ class _SqlIdentityStore:
         row = self._one(
             "SELECT user_id, tenant_id, email, display_name, roles_json, "
             "password_hash, active, locked_at, expires_at, must_change_password, "
-            f"last_login_at, username, account_type FROM identity_users WHERE lower(email)={self.placeholder}",
+            f"last_login_at, username, account_type, self_registered FROM identity_users WHERE lower(email)={self.placeholder}",
             (email.lower(),),
         )
         return self._user_from_row(row)
@@ -662,7 +673,7 @@ class _SqlIdentityStore:
         row = self._one(
             "SELECT user_id, tenant_id, email, display_name, roles_json, "
             "password_hash, active, locked_at, expires_at, must_change_password, "
-            f"last_login_at, username, account_type FROM identity_users WHERE lower(username)={self.placeholder}",
+            f"last_login_at, username, account_type, self_registered FROM identity_users WHERE lower(username)={self.placeholder}",
             (username.casefold(),),
         )
         return self._user_from_row(row)
@@ -678,7 +689,7 @@ class _SqlIdentityStore:
         row = self._one(
             "SELECT user_id, tenant_id, email, display_name, roles_json, "
             "password_hash, active, locked_at, expires_at, must_change_password, "
-            f"last_login_at, username, account_type FROM identity_users WHERE user_id={self.placeholder}",
+            f"last_login_at, username, account_type, self_registered FROM identity_users WHERE user_id={self.placeholder}",
             (user_id,),
         )
         return self._user_from_row(row)
@@ -704,6 +715,7 @@ class _SqlIdentityStore:
             last_login_at=_parse_time(row[10]) if row[10] is not None else None,
             username=str(row[11] or "") if len(row) > 11 else "",
             account_type=str(row[12] or "") if len(row) > 12 else "",
+            self_registered=bool(row[13]) if len(row) > 13 else False,
         )
 
     def record_attempt(
@@ -869,7 +881,8 @@ class SQLiteIdentityStore(_SqlIdentityStore):
                 last_login_at TEXT,
                 created_at TEXT NOT NULL,
                 password_changed_at TEXT NOT NULL,
-                account_type TEXT NOT NULL DEFAULT ''
+                account_type TEXT NOT NULL DEFAULT '',
+                self_registered INTEGER NOT NULL DEFAULT 0
             );
             CREATE UNIQUE INDEX IF NOT EXISTS identity_users_email_unique
                 ON identity_users (lower(email));
@@ -915,6 +928,15 @@ class SQLiteIdentityStore(_SqlIdentityStore):
                 "ALTER TABLE identity_users ADD COLUMN account_type "
                 "TEXT NOT NULL DEFAULT ''",
             ),
+            # Written only by the sign-up flow. It records that the account created
+            # itself, which is the durable form of "this person owns their personal
+            # space" and is what lets that account create its own project even
+            # though sign-up also hands out the least-privilege ``viewer`` profile.
+            (
+                "self_registered",
+                "ALTER TABLE identity_users ADD COLUMN self_registered "
+                "INTEGER NOT NULL DEFAULT 0",
+            ),
         ):
             existing = {
                 info[1]
@@ -944,8 +966,8 @@ class SQLiteIdentityStore(_SqlIdentityStore):
         email = f"{username}@accounts.cubi.invalid"
         try:
             self.connection.execute(
-                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at, account_type) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at, account_type, self_registered) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 1)",
                 (user_id, tenant_id, email, display_name, '["viewer"]', password_hash,
                  username, created_at.isoformat(), created_at.isoformat(),
                  ACCOUNT_PRO_USER),
@@ -960,7 +982,7 @@ class SQLiteIdentityStore(_SqlIdentityStore):
         # may create its own projects without any organizational membership.
         return IdentityUser(user_id, tenant_id, email, display_name, frozenset({"viewer"}),
                             password_hash, username=username,
-                            account_type=ACCOUNT_PRO_USER)
+                            account_type=ACCOUNT_PRO_USER, self_registered=True)
 
     def upsert_user(self, user: IdentityUser) -> None:
         self.connection.execute(
@@ -1010,7 +1032,8 @@ class PostgresIdentityStore(_SqlIdentityStore):
                 last_login_at TIMESTAMPTZ,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                 password_changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-                account_type TEXT NOT NULL DEFAULT ''
+                account_type TEXT NOT NULL DEFAULT '',
+                self_registered BOOLEAN NOT NULL DEFAULT FALSE
             )
             """,
             "CREATE UNIQUE INDEX IF NOT EXISTS identity_users_email_unique "
@@ -1026,6 +1049,12 @@ class PostgresIdentityStore(_SqlIdentityStore):
             "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ",
             "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS account_type "
             "TEXT NOT NULL DEFAULT ''",
+            # Set once, by the sign-up flow. An account that registered itself owns
+            # the personal tenant minted with it, which is the fact the project
+            # creation rule asks about; administrator-provisioned rows keep FALSE and
+            # stay judged by their assigned profile.
+            "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS self_registered "
+            "BOOLEAN NOT NULL DEFAULT FALSE",
             """
             CREATE TABLE IF NOT EXISTS identity_sessions (
                 token_hash TEXT PRIMARY KEY,
@@ -1068,8 +1097,8 @@ class PostgresIdentityStore(_SqlIdentityStore):
         self.connection.execute("SAVEPOINT identity_signup")
         try:
             self.connection.execute(
-                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at, account_type) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE, %s, %s, %s)",
+                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at, account_type, self_registered) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE, %s, %s, %s, TRUE)",
                 (user_id, tenant_id, email, display_name, '["viewer"]', password_hash,
                  username, created_at, created_at, ACCOUNT_PRO_USER),
             )
@@ -1084,7 +1113,7 @@ class PostgresIdentityStore(_SqlIdentityStore):
         # may create its own projects without any organizational membership.
         return IdentityUser(user_id, tenant_id, email, display_name, frozenset({"viewer"}),
                             password_hash, username=username,
-                            account_type=ACCOUNT_PRO_USER)
+                            account_type=ACCOUNT_PRO_USER, self_registered=True)
 
     def upsert_user(self, user: IdentityUser) -> None:
         self.connection.execute(

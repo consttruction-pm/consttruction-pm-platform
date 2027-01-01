@@ -167,8 +167,8 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     # Steps 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) were appended
     # behind this one under rule 2, so the tail claim moves to the new step while this one keeps its
     # own slot.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 12
-    assert PRODUCTION_STEPS[-1].name == "project-website-scheme-elements"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 17
+    assert PRODUCTION_STEPS[-1].name == "ai-credit-sharing"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, appended under rule 2 rather than as a revision bump on a recorded
     # step: the change-claim register owns step 61 and the field register 60.
@@ -203,6 +203,11 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
         _STEP_VERSION + 10,
         _STEP_VERSION + 11,
         _STEP_VERSION + 12,
+        _STEP_VERSION + 13,
+        _STEP_VERSION + 14,
+        _STEP_VERSION + 15,
+        _STEP_VERSION + 16,
+        _STEP_VERSION + 17,
 
     ]
     assert [step["name"] for step in report.applied] == [
@@ -219,6 +224,11 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

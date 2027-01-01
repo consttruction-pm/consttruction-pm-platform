@@ -57,7 +57,11 @@ REGISTRY_ACTIONS: Final[Mapping[str, frozenset[str]]] = {
 
 ACTION_TERMS: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     "create": {
-        "fa": ("بساز", "ساخت", "ایجاد", "ثبت", "اضافه", "افزودن", "بگیر"),
+        # «بازمحاسبه» (recompute) is the imperative mission 83419 U1 cycle 3 measured landing
+        # «زمان‌بندی را بازمحاسبه کن» on the run's own missing-slot clarification. The bare
+        # «محاسبه» stays on the analyze row on purpose: asking to *calculate* is asking to see,
+        # asking to *re-calculate* is starting the job.
+        "fa": ("بساز", "ساخت", "ایجاد", "ثبت", "اضافه", "افزودن", "بگیر", "بازمحاسبه"),
         "en": ("create", "add", "new", "register", "make", "insert"),
         "ar": ("أنشئ", "انشاء", "أضف", "تسجيل", "اعمل"),
         "tr": ("oluştur", "olustur", "ekle", "yarat"),
@@ -67,8 +71,12 @@ ACTION_TERMS: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
         "fr": ("créer", "creer", "crée", "cree", "ajouter", "ajoute", "nouveau"),
         "de": ("anlegen", "erstellen", "erzeuge", "erzeugen", "hinzufügen", "neue", "neuen"),
         "es": ("crear", "crea", "añadir", "añade", "agregar", "agrega", "nuevo"),
-        "ru": ("создать", "создай", "добавить", "новый"),
-        "zh": ("创建", "建立", "新增", "添加"),
+        # The recompute imperatives join as the typed verb forms (Russian) and the typed
+        # compound (Chinese): measured on this table alone, «пересчитай расписание» tied
+        # every create tool within the margin, and «计算» is already this language's analyze
+        # word, so the release needed these cues *and* the concept tokens cycle 3 published.
+        "ru": ("создать", "создай", "добавить", "новый", "пересчитай"),
+        "zh": ("创建", "建立", "新增", "添加", "重新计算进度"),
         "hi": ("बनाएं", "बनाओ", "बनाएँ", "जोड़ें", "नया"),
     },
     "read": {
@@ -88,19 +96,34 @@ ACTION_TERMS: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     "update": {
         # A delay is the single most common schedule edit, and in every one of these
         # languages it is stated with the same word used as a verb ("delay A-100").
-        "fa": ("ویرایش", "تغییر", "به‌روزرسانی", "بروزرسانی", "اصلاح", "تنظیم", "جابجا", "تأخیر", "تعویق"),
+        # "close" is the risk lifecycle edit verb. Mission 83419 U1 cycle 6 measured the family's
+        # ten update phrases: nine reach ``risk.update``'s own MISSING_PARAMETERS question once the
+        # cue is present -- the six that state the verb alone lead past the reads, French and Hindi
+        # tie it with ``risk.identify`` and the supplied-slot rule points the question at the write,
+        # and English was already there. Arabic «أغلق» stays absent on purpose: mounting it turns the
+        # clean NO_MATCH into a four-way ambiguity among the writes that never settles on risk.update,
+        # so it remains the one documented miss. Deleting a single cue is the mutant the released
+        # RISK_UPDATE_OUTCOMES legs assert against.
+        # "comment" is the issue register append verb. Cycle 6 opened the close family with a bare cue;
+        # comment takes two levers -- this ACTION_TERMS cue plus a fresh concept (concepts.py) -- because
+        # unlike risk, issue.comment had no subject edge to score on. The cue opens the update gate at
+        # _understood_request and the concept rides issue.comment own id segment alone (issue.update,
+        # issue.read, issue.history fold elsewhere; lookup_term is exact) so the concept edge points it
+        # at the write rather than the three-way read tie. The per-language spelling matches the concept,
+        # so one typed word both opens the gate and scores; deleting it is the mutant the new leg asserts.
+        "fa": ("ویرایش", "تغییر", "به‌روزرسانی", "بروزرسانی", "اصلاح", "تنظیم", "جابجا", "تأخیر", "تعویق", "ببند", "کامنت"),
         "en": (
             "update", "change", "modify", "edit", "set", "adjust", "shift", "reschedule",
-            "delay", "postpone",
+            "delay", "postpone", "close", "comment",
         ),
-        "ar": ("حدّث", "تحديث", "عدّل", "تعديل", "غيّر", "ضبط", "تأجيل", "أخر", "تأخير"),
-        "tr": ("güncelle", "değiştir", "düzenle", "ayarla", "ertele", "kaydır"),
-        "fr": ("modifier", "mettre", "actualiser", "changer", "régler", "retarder", "décaler"),
-        "de": ("ändern", "aktualisieren", "bearbeiten", "einstellen", "verschieben", "verzögern"),
-        "es": ("actualizar", "modificar", "cambiar", "ajustar", "editar", "retrasar", "aplazar"),
-        "ru": ("обновить", "обнови", "изменить", "измени", "поправить", "настроить", "отложить", "задать", "задай"),
-        "zh": ("更新", "修改", "更改", "调整", "延期", "推迟", "设置", "设定"),
-        "hi": ("अद्यतन", "बदलें", "संशोधित", "अपडेट", "टालें", "स्थगित", "देरी", "देर"),
+        "ar": ("حدّث", "تحديث", "عدّل", "تعديل", "غيّر", "ضبط", "تأجيل", "أخر", "تأخير", "تعليق"),
+        "tr": ("güncelle", "değiştir", "düzenle", "ayarla", "ertele", "kaydır", "kapat", "yorum"),
+        "fr": ("modifier", "mettre", "actualiser", "changer", "régler", "retarder", "décaler", "clôture", "commentaire"),
+        "de": ("ändern", "aktualisieren", "bearbeiten", "einstellen", "verschieben", "verzögern", "schließen", "kommentar"),
+        "es": ("actualizar", "modificar", "cambiar", "ajustar", "editar", "retrasar", "aplazar", "cierra", "comentario"),
+        "ru": ("обновить", "обнови", "изменить", "измени", "поправить", "настроить", "отложить", "задать", "задай", "закрой", "комментарий"),
+        "zh": ("更新", "修改", "更改", "调整", "延期", "推迟", "设置", "设定", "关闭", "评论"),
+        "hi": ("अद्यतन", "बदलें", "संशोधित", "अपडेट", "टालें", "स्थगित", "देरी", "देर", "बंद", "टिप्पणी"),
     },
     "delete": {
         "fa": ("حذف", "پاک", "بردار", "لغو", "بردن"),
@@ -228,6 +251,17 @@ TOOL_HINTS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     "document.search": ("read", ("document",)),
     "document.version": ("read", ("document",)),
     "evm.summary": ("analyze", ("earned_value", "cpi", "spi", "cost", "data_date")),
+    # The write half of the Expenses surface, beside ``cost.read``'s read half. The verb is each
+    # tool's own registry action, so the hint cannot promise a sentence the approval layer would
+    # refuse -- the same rule ``schedule.calculate`` states. The noun is ``expense``, the subject
+    # the ids already spell in their names, stated here so the family reads as annotated rather
+    # than as an accident of the segment fallback. What a sentence still has to survive is the
+    # required slots: these ids answer with a clarification that names the command and asks for
+    # ``expense_id``/``expected_revision`` (create also ``name``/``category``/``currency``), which
+    # is the honest durable-write route, and the family's routing test pins exactly that.
+    "expense.create": ("create", ("expense",)),
+    "expense.delete": ("delete", ("expense",)),
+    "expense.update": ("update", ("expense",)),
     "field.log_event": ("create", ("progress", "issue")),
     # Three siblings on one subject, exactly the document library above: a sentence that
     # only names the knowledge base is answered with the deliberate three-way clarification
@@ -337,6 +371,18 @@ TOOL_SUBJECTS: Final[Mapping[str, tuple[str, ...]]] = {
     # naming what this command is about; the abbreviations go to the same concept through
     # ``concepts.py`` and are not repeated here.
     "evm.summary": ("cpi", "spi"),
+    # The availability read is the only registered tool whose output carries the
+    # ``overallocated`` field, so naming overallocation is naming what this command answers.
+    # Measured on the live registry on 2026-12-30: with the ``overallocated`` spelling in the
+    # ``resource_availability`` vocabulary and this row absent, "which resources are
+    # overallocated?" scored 29 for ``resource.capacity`` -- whose own TOOL_HINTS row lends it
+    # the concept -- and 29 for ``resource.check_availability``, and the runnable-unique rule
+    # then silently ran the gap-free capacity profile instead of asking the availability read
+    # its start/end-date question. With this row the availability read scores 35 alone and the
+    # sentence reaches its own MISSING_PARAMETERS question.
+    #
+    # Deleting this entry is the mutant the released leg's routing test asserts against.
+    "resource.check_availability": ("resource_availability",),
 }
 
 # Fallback for a registered tool that carries no hint above: a tool-id segment or
@@ -875,11 +921,21 @@ def concept_hits(
     for phrase in phrases:
         whole = phrase in _TERM_ENTRIES
         found = _TERM_ENTRIES.get(phrase, ()) if whole else term_matches(phrase)
+        forms = () if whole else _suffix_forms(phrase)
         for concept_id, language, _exact in found:
             previous = hits.get(concept_id)
             if previous is not None and previous.exact:
                 continue
-            hits[concept_id] = ConceptHit(concept_id, language, phrase, whole)
+            # A peel only counts when it lands on a whole indexed spelling — the
+            # recovered head word — never on a compound half or a fuzzy edit.
+            peeled = any(
+                entry[0] == concept_id
+                for form in forms
+                for entry in _TERM_ENTRIES.get(form, ())
+            )
+            if previous is not None and previous.peeled and not peeled:
+                continue
+            hits[concept_id] = ConceptHit(concept_id, language, phrase, whole, peeled)
     if not fuzzy:
         return tuple(hits.values())
     alphabet = _ALPHABET_BY_LANGUAGE.get(language or "") or _FUZZY_ALPHABET
@@ -929,9 +985,18 @@ def tool_signature(definition: object) -> ToolSignature:
     if hint is not None:
         verbs.add(hint[0])
         concepts.update(hint[1])
+    # A sentence the assistant proposes as a durable run must answer a verb the tool actually
+    # performs, not one its documentation happens to use. ``expense.create`` describes itself as
+    # writing a row ``and reading it back``; those words were lending the write a ``read`` verb, so
+    # a Persian ``نشان بده`` sentence that only asks to show the register reached the write tool
+    # anyway -- measured on the preview composition, where the expense writes are mounted, on
+    # 2026-12-30. Description and domain words still lend concepts and scoring tokens to every
+    # tool; for a tool behind human approval they no longer lend verbs. The id's own segments and
+    # the registry action remain, because both are the contract, not the prose.
+    lends_verbs_from_prose = not bool(getattr(definition, "requires_human_approval", False))
     for segment in segments + sorted(tokens):
         verb = SEGMENT_VERBS.get(segment)
-        if verb:
+        if verb and (lends_verbs_from_prose or segment in segments):
             verbs.add(verb)
         concept = SEGMENT_CONCEPTS.get(segment)
         if concept:

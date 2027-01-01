@@ -794,6 +794,80 @@ def _initialize_ai_gateway(connection: Any) -> None:
     )
 
 
+def _initialize_ai_usage_ledger(connection: Any) -> None:
+    """Create the append-only AI usage ledger (mission 83419, closes 63844 G1).
+
+    One immutable row per provider turn; the primary key IS the idempotency
+    anchor a future billing engine replays against. No pricing policy lives in
+    this schema — the internal-credit column is CHECK-forced NULL until the
+    owner decides tariffs. The store must not commit here: the migration
+    runner owns the transaction.
+    """
+    from ..ai_usage_ledger import PostgresUsageLedger
+
+    PostgresUsageLedger(connection).initialize()
+    _harden_tables(connection, ("ai_usage_ledger",))
+
+
+def _initialize_ai_credit_pricing(connection: Any) -> None:
+    """Create the versioned CUBI Credits pricing catalog (mission 84721, G6).
+
+    Tariff, policy and valuation tables — shipped EMPTY. That is the point: a
+    price only exists once an operator installs a versioned row, so no code path
+    can charge a customer from a number the code invented, and changing a rate
+    means a new ``tariff_version`` rather than an UPDATE, which is what makes
+    "a new rate never reprices a past transaction" a schema fact instead of a
+    convention. Additive only: step 76's append-only ledger is untouched, and
+    the credit-value of 84721 §2 stays deliberately uninstalled. The store must
+    not commit here: the migration runner owns the transaction.
+    """
+    from ..ai_credit_pricing import PostgresPricingCatalog
+
+    PostgresPricingCatalog(connection).initialize()
+    _harden_tables(
+        connection,
+        ("ai_credit_tariff", "ai_credit_pricing_policy", "ai_credit_valuation"),
+    )
+
+
+def _initialize_ai_credit_settlement(connection: Any) -> None:
+    """Create the reserve/settle/release/reconcile lifecycle (mission 84721, G2).
+
+    Wallet, reservation and journal — all keyed by the ``turn_id`` step 76's ledger
+    already mints. The tables ship with no wallet and no reservation: nothing here
+    creates a balance, because 84721 §2 leaves the value of a CUBI Credit and the
+    sales packages undecided. The journal gets the append-only trigger (evidence is
+    never edited) while the wallet and the reservation move by design, which is the
+    point of a hold-then-settle lifecycle. The store must not commit here: the
+    migration runner owns the transaction, and a request path that reserves has to
+    keep its own transaction open or the hold is not a serialisation point.
+    """
+    from ..ai_credit_settlement import PostgresCreditSettlement
+
+    PostgresCreditSettlement(connection).initialize()
+    _harden_tables(
+        connection,
+        ("ai_credit_wallet", "ai_credit_reservation", "ai_credit_transaction"),
+    )
+
+
+def _initialize_ai_credit_sharing(connection: Any) -> None:
+    """Create the shared-wallet policy rows and their history (mission 84721, §6).
+
+    The allocation and its audit log only. No usage table is added: caps are
+    computed from step 78's ``ai_credit_reservation`` rows, because a second copy of
+    consumption is the parallel balance 84721 §1 forbids and it would drift the
+    moment a turn settled. Nothing ships allocated — an owner has to grant leave
+    before any member can charge a wallet — and the audit log gets the append-only
+    trigger, since "who raised this cap" is the owner's own defence. The store must
+    not commit here: the migration runner owns the transaction.
+    """
+    from ..ai_credit_sharing import PostgresCreditSharing
+
+    PostgresCreditSharing(connection).initialize()
+    _harden_tables(connection, ("ai_credit_allocation", "ai_credit_allocation_audit"))
+
+
 def _initialize_activity_operations(connection: Any) -> None:
     """Create the Cut/Copy/Paste/Delete idempotency journal and audit log.
 
@@ -2062,6 +2136,62 @@ def _initialize_website_scheme_elements(connection: Any) -> None:
     )
 
 
+def _initialize_identity_self_registered_column(connection: Any) -> None:
+    """Give a deployed database the ``self_registered`` column the creation rule reads.
+
+    ``POST /api/signup`` is the only flow that creates an account for a person who
+    arrives with no organization: it mints the user id and a personal tenant itself
+    (``IdentityService.register``), and it records the least-privilege ``viewer``
+    profile because that is what makes the personal space readable. The account-type
+    decision in ``docs/audits/ACCOUNT_TYPES_PROJECT_COLLABORATION_2026-12-08.md``
+    says such an account owns its personal space and may create its own project,
+    while G57535-02 ch.12 printed p.25 of 49 and ch.8 printed pp.1-3 of 21 keep the
+    "Add Projects" privilege as the answer for an account an administrator set up.
+    Those two readings only separate if the provenance of the account is stored, so
+    ``SQLiteIdentityStore.create_registered_user`` and
+    ``PostgresIdentityStore.create_registered_user`` write the column and
+    ``AuthorizationContext.personal_space`` reads it.
+
+    Shape: additive and idempotent, column-for-column with
+    ``PostgresIdentityStore.initialize()``, because ``apply_migrations`` never
+    replays a recorded version and a deployed database that lacks the column would
+    otherwise make every identity read raise. Nothing is dropped and no row that
+    cannot be proven is touched.
+
+    The backfill is narrow on purpose. A historical row is marked only when it
+    carries the three facts that no other writer of ``identity_users`` produces
+    together: the synthetic ``@accounts.cubi.invalid`` address that
+    ``create_registered_user`` derives from the login name, a bare canonical
+    uuid4 user id -- ``global_administration.py:558`` and ``user_directory.py:872``
+    both mint a ``usr-`` prefixed id instead -- and a stored ``pro_user`` account
+    type, which ``global_administration.py:371`` leaves at its column default. The
+    ``user_directory`` writer does stamp ``pro_user`` and may use the synthetic
+    address (``user_directory.py:582,875``), so the id shape is what keeps an
+    administrator-provisioned row out; the account type is written to fail the same
+    way for a row whose id shape was ever changed. A row that does not match keeps
+    ``false`` and stays judged by its assigned profile, which is the pre-existing
+    behavior; guessing provenance would hand out a creation right the operator never
+    granted.
+    """
+
+    if not _table_present(connection, "identity_users"):
+        return
+    connection.execute(
+        "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS self_registered "
+        "BOOLEAN NOT NULL DEFAULT FALSE"
+    )
+    connection.execute(
+        """
+        UPDATE identity_users SET self_registered = TRUE
+        WHERE NOT self_registered
+          AND lower(email) LIKE '%@accounts.cubi.invalid'
+          AND user_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          AND roles_json = '["viewer"]'
+          AND account_type = 'pro_user'
+        """
+    )
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2414,6 +2544,36 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-website-scheme-elements",
         1,
         _initialize_website_scheme_elements,
+    ),
+    MigrationStep(
+        75,
+        "identity-self-registered-account",
+        1,
+        _initialize_identity_self_registered_column,
+    ),
+    MigrationStep(
+        76,
+        "ai-usage-ledger",
+        1,
+        _initialize_ai_usage_ledger,
+    ),
+    MigrationStep(
+        77,
+        "ai-credit-pricing",
+        1,
+        _initialize_ai_credit_pricing,
+    ),
+    MigrationStep(
+        78,
+        "ai-credit-settlement",
+        1,
+        _initialize_ai_credit_settlement,
+    ),
+    MigrationStep(
+        79,
+        "ai-credit-sharing",
+        1,
+        _initialize_ai_credit_sharing,
     ),
 )
 

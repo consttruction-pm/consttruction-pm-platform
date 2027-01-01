@@ -214,6 +214,11 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         72,
         73,
         74,
+        75,
+        76,
+        77,
+        78,
+        79,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -237,6 +242,11 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
     ]
     assert not report.failed
     assert report.drift is None, report.drift

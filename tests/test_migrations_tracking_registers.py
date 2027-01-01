@@ -229,6 +229,11 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         72,
         73,
         74,
+        75,
+        76,
+        77,
+        78,
+        79,
     ]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",
@@ -260,6 +265,11 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         "project-website-report-columns",
         "mcp-project-selection-register",
         "project-website-scheme-elements",
+        "identity-self-registered-account",
+        "ai-usage-ledger",
+        "ai-credit-pricing",
+        "ai-credit-settlement",
+        "ai-credit-sharing",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))

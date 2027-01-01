@@ -764,7 +764,7 @@ holds the vocabularies (`:94-123`), the label tables read from p.57
 (`:130-163`), `EarnedValueDefaults` (`:263-432`), the policy and its store
 binder (`:436-465`);
 migration step 69, `admin-earned-value-defaults`
-(`src/construction_pm/deployment/migrations.py:2216-2221`), adds the cell to the
+(`src/construction_pm/deployment/migrations.py:2272-2277`), adds the cell to the
 revision-guarded row (`src/construction_pm/administration_persistence.py:537`,
 validated at `:694`, in the DTO at `:730`, DDL at `:1728` and `:3233`, read by
 both stores at `:1974` and `:3419`); the preferences PUT merges a named group
@@ -963,7 +963,7 @@ authority for the English half: `INDUSTRY_TERMINOLOGY_LABELS` in
 - The pages are English. Where a surface already prints the industry's own English spelling, its own
   Persian wording is kept, because two Persian registers for the same caption ship in this tree
   ("هزینه برنامه‌ای" at `apps/web/src/workspace-assignments.ts:210`, "هزینهٔ برنامه‌ریزی‌شده" at
-  `apps/web/src/workspace-dialogs.ts:2688`) and nothing on p. 9 chooses between them. Where the industry
+  `apps/web/src/workspace-dialogs.ts:3005`) and nothing on p. 9 chooses between them. Where the industry
   changes the English, the Persian comes from the same row of this table, so a caption never arrives
   half-moved.
 - The Columns dialog keeps an operator's retyped title exactly as written. No printed page says a name an
@@ -1429,7 +1429,7 @@ booked as a privilege-granularity residual on ADM-005b, not quietly widened or n
 Item (2) closed 2026-12-23 by **ADM-005c**: the editable notebook row body now carries `data-website-field`
 (`apps/web/src/workspace-activity-details.ts:1007`), which is the only selector `websiteTargetAt` consults on the
 edit half (`apps/web/src/workspace-website-launch.ts:387-395`) and the attribute the single app-root bind listens
-for (`apps/web/src/main.ts:2644`, whose comment already named "notebook notes in the Details pane"). A URL typed
+for (`apps/web/src/main.ts:2710`, whose comment already named "notebook notes in the Details pane"). A URL typed
 into a notebook row therefore answers a right-click with Launch and Copy before any save, exactly as a UDF text
 field does; a double-click there stays inert by the same convention (`websiteTargetAt` returns the field only for
 the right-click half, and the bind's double-click path skips edit fields on purpose). Two comparisons guard the
@@ -2335,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2706`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2711`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a
@@ -2717,7 +2717,7 @@ tree split on LF only, and
 wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt` citations numbered in the 23xxx range were resolved while this was being written, and they are
 correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
 `:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
-`deployment/migrations.py:1717` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+`deployment/migrations.py:1791` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
 defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
 HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
 `src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
@@ -3022,7 +3022,7 @@ takes **D-733**, the next number above every claim in flight.
 
 Only this heading and this line's own citation move. `git grep -n D-730` over `origin/main` returns
 six lines - the two headings, the inline marker at register line 2767 inside this row's Landing
-paragraph, `PRODUCTION_VERCEL.md:12017`, line 3's `D-732` note at register line 2833, and line 3's
+paragraph, `PRODUCTION_VERCEL.md:12022`, line 3's `D-732` note at register line 2833, and line 3's
 own evidence file - so the delivery-doc citation is the only pointer that travels with the number,
 and the `### D-730` phrase at 2767 stays as written because it names the heading the landing proof
 byte-compared rather than the row this number now carries. `git grep` over `tests/`, `tools/` and
