@@ -53,8 +53,14 @@ class ScheduleCheckRuleId(str, Enum):
     # Help's chapter 6 lists "Baseline - Activities missing assigned baseline" between Late Activities
     # and Links to Closed Projects (engineering-v26 pages.txt:16234-16236) and "BEI - Baseline
     # Execution Index" in the same book's lateness list (:16262-16263, printed p. 34-35 of 61). The two
-    # that the project baseline read makes possible are appended here, in that order; Links to Closed
-    # Projects stays out because one project's calculation input cannot see another project at all.
+    # that the project baseline read makes possible are appended here, in that order. Links to Closed
+    # Projects is not appended, and not because nobody looked: the dialog's own tab pages (printed
+    # pp. 123-124, 52-53, 39 of 187) never offer it as an analysis, and CUBI has no link for such an
+    # analysis to read. Both endpoints of a logic link are checked against the link's own project
+    # (p6_relationship_api.py:96-98), the snapshot builder refuses an endpoint outside its activity
+    # set (authoritative_schedule.py:329), and the one path that could carry them states its own state
+    # (authoritative_schedule_batch.py:488). It becomes implementable together with cross-project link
+    # execution, which is the same work that gives finish_boundary_for its production caller.
     MISSING_BASELINE = "MISSING_BASELINE"
     BASELINE_EXECUTION_INDEX = "BASELINE_EXECUTION_INDEX"
 
