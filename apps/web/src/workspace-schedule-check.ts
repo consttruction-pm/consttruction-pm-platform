@@ -53,7 +53,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     ruleId: "OPEN_START",
     tab: "relationships",
     label: { en: "Logic - Activities missing predecessors", fa: "منطق - فعالیت‌هایی که پیش‌نیاز ندارند" },
-    helpPage: 123,
+    helpPage: 124,
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 10,
@@ -62,7 +62,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     ruleId: "OPEN_FINISH",
     tab: "relationships",
     label: { en: "Logic - Activities missing successors", fa: "منطق - فعالیت‌هایی که پس‌نیاز ندارند" },
-    helpPage: 123,
+    helpPage: 124,
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 10,
@@ -71,7 +71,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     ruleId: "NEGATIVE_LAG",
     tab: "relationships",
     label: { en: "Negative Lags - Relationships with a lag duration of less than 0", fa: "تاخیر منفی - رابطاتی با lag کمتر از صفر" },
-    helpPage: 123,
+    helpPage: 124,
     population: "relationships",
     defaultEnabled: true,
     defaultTargetPercent: 0,
@@ -159,11 +159,16 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     defaultEnabled: true,
     defaultTargetPercent: 0,
   },
+  // Help's "Constraints" tab of the Check Schedule dialog (pages.txt:30042-30058, printed
+  // p. 39 of 187) states both analyses and both exclusions: the hard and soft percentages are
+  // of activities, and "Completed activities, WBS Summary activities, Level of Effort
+  // activities, and start constraints applied to started activities are not included in this
+  // analysis". The server applies that shrink and prints the base under `rules[].analysed`.
   {
     ruleId: "MANDATORY_CONSTRAINT",
     tab: "constraints",
     label: { en: "Hard Constraints - Constraints that prevent activities being moved", fa: "قید سخت - قیدهایی که مانع جابه‌جایی فعالیت می‌شوند" },
-    helpPage: 37,
+    helpPage: 39,
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 5,
@@ -172,7 +177,7 @@ export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
     ruleId: "ACTIVITY_CONSTRAINT",
     tab: "constraints",
     label: { en: "Soft Constraints - Constraints that do not prevent activities being moved", fa: "قید نرم - قیدهایی که مانع جابه‌جایی فعالیت نمی‌شوند" },
-    helpPage: 37,
+    helpPage: 39,
     population: "activities",
     defaultEnabled: true,
     defaultTargetPercent: 25,
@@ -354,6 +359,15 @@ export type ScheduleCheckResultRow = {
   severity: ScheduleCheckSeverityValue;
   population: "activities" | "relationships";
   populationSize: number;
+  /**
+   * The population this analysis read, from the server's own base, or null when the rule had
+   * no exclusion clause and read ``populationSize``. Kept apart from the divisor so a report
+   * can say "2 of 4 finished-free activities, in a project of 8" instead of hiding the work
+   * Help took out of the analysis.
+   */
+  analysedSize: number | null;
+  /** What ``percent`` divides by: the analysed base when there is one, else the population. */
+  baseSize: number;
   count: number;
   /** Null when nothing can be honestly divided: unchecked, unseen population, or an analysis the engine did not run. */
   percent: number | null;
@@ -406,10 +420,15 @@ export function evaluateScheduleCheck(
     const enabled = settings.enabled[parameter.ruleId] !== false;
     const target = settings.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
     const count = answered ? answered.count : 0;
-    const measurable = enabled && check.populationExposed && size > 0;
+    // Help's exclusion clause can shrink what one analysis reads. When the server prints that
+    // base, the percentage divides by it; the whole-project population stays visible beside it so
+    // nobody mistakes a finished schedule for a checked one.
+    const analysedSize = answered?.analysed ?? null;
+    const baseSize = analysedSize ?? size;
+    const measurable = enabled && baseSize > 0 && (analysedSize !== null || check.populationExposed);
     // No answer, no percentage: an analysis that did not run shows a dash rather than the
     // 0% that would read as "checked and clean" in the same row that says "not checked".
-    const percent = answered && measurable ? percentOf(answered.count, size) : null;
+    const percent = answered && measurable ? percentOf(answered.count, baseSize) : null;
     return {
       ruleId: parameter.ruleId,
       tab: parameter.tab,
@@ -417,6 +436,8 @@ export function evaluateScheduleCheck(
       severity: answered ? answered.severity : "INFO",
       population: parameter.population,
       populationSize: size,
+      analysedSize,
+      baseSize,
       count,
       percent,
       targetPercent: target,
@@ -474,13 +495,16 @@ export function formatScheduleCheckPercent(percent: number | null, locale: strin
  * download the platform already uses elsewhere; this is that file's content.
  */
 export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
-  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Findings", "Percent", "Target percent", "Result", "Not analysed reason"];
+  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Analysed base", "Findings", "Percent", "Target percent", "Result", "Not analysed reason"];
   const lines = report.rows.map((row) => [
     row.label.en,
     row.tab,
     row.severity,
     row.population,
     String(row.populationSize),
+    // The base the percentage above divides by, printed even when it is the whole population,
+    // so a saved report cannot be re-divided wrongly by whoever opens it next.
+    String(row.baseSize),
     String(row.count),
     row.percent === null ? "" : String(row.percent),
     String(row.targetPercent),

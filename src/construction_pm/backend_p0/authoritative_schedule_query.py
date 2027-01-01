@@ -483,6 +483,7 @@ def _schedule_check_payload(
         calculation_run_identity=result.calculation_run_identity,
         population=result.schedule_check_population,
         not_run=result.schedule_check_analyses,
+        rule_populations=result.schedule_check_rule_bases,
     )
 
 

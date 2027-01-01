@@ -1723,16 +1723,31 @@ export function scheduleCheckDialogMarkup(optionsInput: DialogOptions): string {
   const report = state?.report ?? null;
   const reportRows = report
     ? report.rows
-        .map(
-          (row) => `<tr data-schedule-check-result="${esc(row.ruleId)}" data-status="${row.status}">
+        .map((row) => {
+          const digits = locale === "fa" ? "fa-IR" : "en-US";
+          // "6 / 4" reads as findings over the base the analysis actually saw. Help shrinks
+          // that base on several analyses, so printing it here is what keeps the percentage in
+          // the next column explainable against the count.
+          const shrank = row.analysedSize !== null && row.analysedSize !== row.populationSize;
+          const countCell = shrank
+            ? `${row.count.toLocaleString(digits)} / ${row.baseSize.toLocaleString(digits)}`
+            : row.count.toLocaleString(digits);
+          const countTitle = shrank
+            ? t(
+                locale,
+                `${row.count} findings among the ${row.baseSize} ${row.population} this analysis read; the project holds ${row.populationSize}.`,
+                `${row.count} مورد از ${row.baseSize} ${row.population === "relationships" ? "رابط" : "فعالیت"} که این تحلیل خواند؛ کل پروژه ${row.populationSize} است.`,
+              )
+            : "";
+          return `<tr data-schedule-check-result="${esc(row.ruleId)}" data-status="${row.status}" data-schedule-check-base="${row.baseSize}" data-schedule-check-population="${row.populationSize}">
             <td>${esc(t(locale, row.label.en, row.label.fa))}</td>
             <td>${esc(row.severity)}</td>
-            <td class="cp-num">${row.count.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}</td>
+            <td class="cp-num"${countTitle ? ` title="${esc(countTitle)}"` : ""}>${esc(countCell)}</td>
             <td class="cp-num">${esc(formatScheduleCheckPercent(row.percent, locale))}</td>
             <td class="cp-num">${esc(formatScheduleCheckPercent(row.targetPercent, locale))}</td>
             <td${row.notRunReason ? ` title="${esc(row.notRunReason)}"` : ""}>${esc(t(locale, row.status === "pass" ? "Pass" : row.status === "fail" ? "Fail" : "Not checked", row.status === "pass" ? "قبول" : row.status === "fail" ? "رد" : "بررسی نشد"))}${row.notRunReason ? ` <span class="cp-muted">${esc(row.notRunReason)}</span>` : ""}</td>
-          </tr>`,
-        )
+          </tr>`;
+        })
         .join("")
     : "";
   const summary = report

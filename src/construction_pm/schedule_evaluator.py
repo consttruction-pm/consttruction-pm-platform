@@ -39,6 +39,7 @@ from .scheduling.schedule_checks import (
     ScheduleCheckFinding,
     evaluate_schedule_checks,
     schedule_check_analyses,
+    schedule_check_rule_populations,
 )
 from .scheduling.schedule_options import ScheduleMode
 from .scheduling.time_forward_pass import TimeScheduledActivity
@@ -86,6 +87,10 @@ class ScheduleEvaluationResult:
     # Carried beside the findings so the report can tell "checked and clean" from
     # "no data date to check against" instead of leaving a zero count to be read as a pass.
     schedule_check_analyses: tuple[Mapping[str, str], ...] = ()
+    # The population each excluded rule analysed for itself, keyed by rule id. Help prints an
+    # exclusion clause on several analyses, so a rule's percentage divides by this base rather
+    # than by ``schedule_check_population`` whenever the two differ.
+    schedule_check_rule_bases: Mapping[str, int] | None = None
 
     @property
     def evaluated_activity_ids(self) -> tuple[str, ...]:
@@ -378,6 +383,9 @@ def _evaluate_materialized(
                 schedule_check_analyses=schedule_check_analyses(
                     source, date_result=result
                 ),
+                schedule_check_rule_bases=schedule_check_rule_populations(
+                    source, date_result=result
+                ),
                 schedule_check_population={
                     "activities": len(source.activities),
                     "relationships": len(source.relationships),
@@ -440,6 +448,9 @@ def _evaluate_materialized(
                 source, time_result=timed_result
             ),
             schedule_check_analyses=schedule_check_analyses(
+                source, time_result=timed_result
+            ),
+            schedule_check_rule_bases=schedule_check_rule_populations(
                 source, time_result=timed_result
             ),
             schedule_check_population={

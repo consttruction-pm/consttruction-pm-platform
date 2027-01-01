@@ -54,12 +54,12 @@ function checkWith(patch: Partial<ScheduleCheck> = {}): ScheduleCheck {
     total: 4,
     counts: { error: 0, warning: 4, info: 0 },
     rules: [
-      { ruleId: "OPEN_START", severity: "WARNING", count: 5 },
-      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 15 },
-      { ruleId: "NEGATIVE_LAG", severity: "WARNING", count: 4 },
-      { ruleId: "NEGATIVE_FLOAT", severity: "ERROR", count: 0 },
-      { ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 6 },
-      { ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25 },
+      { ruleId: "OPEN_START", severity: "WARNING", count: 5, analysed: null },
+      { ruleId: "OPEN_FINISH", severity: "WARNING", count: 15, analysed: null },
+      { ruleId: "NEGATIVE_LAG", severity: "WARNING", count: 4, analysed: null },
+      { ruleId: "NEGATIVE_FLOAT", severity: "ERROR", count: 0, analysed: null },
+      { ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 6, analysed: null },
+      { ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25, analysed: null },
     ],
     findings: [],
     notRun: [],
@@ -175,9 +175,9 @@ test("the report text is a CSV with Help's parameters and the targets that were 
   assert.equal(lines.length, 1 + report.rows.length);
   assert.match(
     lines[0],
-    /^Parameter,Tab,Severity,Population,Population size,Findings,Percent,Target percent,Result,Not analysed reason$/,
+    /^Parameter,Tab,Severity,Population,Population size,Analysed base,Findings,Percent,Target percent,Result,Not analysed reason$/,
   );
-  assert.equal(lines[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,5,5,10,pass,");
+  assert.equal(lines[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,100,5,5,10,pass,");
   assert.equal(formatScheduleCheckPercent(null, "en"), "—");
   assert.equal(scheduleCheckReportFileName("P 1/x", "2026-12-07T08:09:10.000Z"), "check-schedule-P_1_x-20261207-080910.csv");
   assert.match(scheduleCheckDefaultFileName("P1"), /^check-schedule-P1-\d{8}-\d{6}\.csv$/);
@@ -212,5 +212,57 @@ test("an analysis the engine could not run is marked with the engine's reason", 
     .split("\r\n")
     .find((line) => line.startsWith("Invalid Progress Dates"));
   assert.ok(rowLine, "the unrun analysis is still a row in the saved report");
-  assert.match(rowLine!, /,dates,INFO,activities,100,0,,0,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
+  assert.match(rowLine!, /,dates,INFO,activities,100,100,0,,0,skipped,"no data date is set, so Help's progress-date cases have no reference date"$/);
+});
+
+/**
+ * Help shrinks the population several analyses read: "Completed, WBS Summary, and Level of Effort
+ * activities are not included in this analysis" (engineering-v26 pages.txt:30724-30728, printed
+ * p. 52 of 187) and the same for the constraint tab at p. 39. The server prints that base as
+ * `rules[].analysed`; dividing the shrunken count by the whole project would let a schedule of
+ * mostly finished work pass a check that only looked at a quarter of it.
+ */
+test("a percentage divides by the population the analysis actually read", () => {
+  const settings = defaultScheduleCheckSettings();
+  const shrunk = evaluateScheduleCheck(
+    checkWith({
+      rules: [
+        // 6 of 12 activities the Logic analysis could see, in a project of 100.
+        { ruleId: "OPEN_START", severity: "WARNING", count: 6, analysed: 12 },
+        { ruleId: "NEGATIVE_LAG", severity: "WARNING", count: 4, analysed: 8 },
+        { ruleId: "MANDATORY_CONSTRAINT", severity: "WARNING", count: 2, analysed: 40 },
+        { ruleId: "ACTIVITY_CONSTRAINT", severity: "INFO", count: 25, analysed: null },
+      ],
+    }),
+    settings,
+  );
+  const rows = new Map(shrunk.rows.map((row) => [row.ruleId, row]));
+
+  assert.equal(rows.get("OPEN_START")!.populationSize, 100);
+  assert.equal(rows.get("OPEN_START")!.analysedSize, 12);
+  assert.equal(rows.get("OPEN_START")!.baseSize, 12);
+  assert.equal(rows.get("OPEN_START")!.percent, 50, "6 of 12, not 6 of 100");
+  // 50% against a 10% target fails, where the whole-project division used to read 6% and pass.
+  assert.equal(rows.get("OPEN_START")!.status, "fail");
+  assert.equal(rows.get("NEGATIVE_LAG")!.percent, 50, "the relationship base shrinks too");
+  assert.equal(rows.get("MANDATORY_CONSTRAINT")!.percent, 5);
+  assert.equal(rows.get("MANDATORY_CONSTRAINT")!.status, "pass");
+  // A rule with no exclusion clause keeps the block's population as its base.
+  assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.analysedSize, null);
+  assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.baseSize, 100);
+  assert.equal(rows.get("ACTIVITY_CONSTRAINT")!.percent, 25);
+
+  const csv = renderScheduleCheckCsv(shrunk).split("\r\n");
+  assert.equal(csv[1], "Logic - Activities missing predecessors,relationships,WARNING,activities,100,12,6,50,10,fail,");
+
+  // An analysed base of zero is a population Help emptied completely: nothing was read, so the
+  // row must not claim a clean 0% either.
+  const emptied = evaluateScheduleCheck(
+    checkWith({ rules: [{ ruleId: "OPEN_START", severity: "WARNING", count: 0, analysed: 0 }] }),
+    settings,
+  );
+  const emptyRow = emptied.rows.find((row) => row.ruleId === "OPEN_START")!;
+  assert.equal(emptyRow.measurable, false);
+  assert.equal(emptyRow.percent, null);
+  assert.equal(emptyRow.status, "skipped");
 });

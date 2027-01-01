@@ -16,6 +16,7 @@ from construction_pm.scheduling.schedule_checks import (
     build_schedule_check_payload,
     evaluate_schedule_checks,
     schedule_check_analyses,
+    schedule_check_rule_populations,
 )
 
 
@@ -31,13 +32,30 @@ def _source(*activities, relationships=(), constraints=(), schedule_options=None
     )
 
 
-def test_open_start_and_finish_exclude_derived_activity_types():
+def test_open_start_and_finish_follow_helps_logic_exclusions():
+    """Help p.124 names the Logic analysis's own population, not the derived-type shortcut.
+
+    "Started activities and start milestones are not required by this analysis to have
+    predecessors. Completed activities and WBS summary activities are not included in this
+    analysis" (engineering-v26 pages.txt:34419-34423). Level of Effort is not one of the two
+    kinds Help removes, so E is read here even though the float analyses drop it, and a start
+    milestone or an activity already under way can still be reported for an open finish.
+    """
     source = _source(
         Activity("A", 1),
         Activity("B", 1),
         Activity("C", 1),
         Activity("D", 1, activity_type=ActivityType.WBS_SUMMARY),
         Activity("E", 1, activity_type=ActivityType.LEVEL_OF_EFFORT),
+        Activity(
+            "F",
+            1,
+            status=ActivityStatus.COMPLETED,
+            actual_start=date(2026, 9, 20),
+            actual_finish=date(2026, 10, 1),
+        ),
+        Activity("M", 0, activity_type=ActivityType.START_MILESTONE),
+        Activity("P", 1, status=ActivityStatus.IN_PROGRESS, actual_start=date(2026, 10, 4)),
         relationships=(
             Relationship("A", "B"),
             Relationship("A", "C"),
@@ -46,15 +64,21 @@ def test_open_start_and_finish_exclude_derived_activity_types():
     )
 
     findings = evaluate_schedule_checks(source)
+    by_rule: dict[str, list[str]] = {}
+    for item in findings:
+        if item.rule_id in (ScheduleCheckRuleId.OPEN_START, ScheduleCheckRuleId.OPEN_FINISH):
+            by_rule.setdefault(item.rule_id.value, []).append(item.activity_id)
 
-    assert [item.rule_id for item in findings] == [
-        ScheduleCheckRuleId.OPEN_START,
-        ScheduleCheckRuleId.OPEN_FINISH,
-    ]
-    assert [item.activity_id for item in findings] == ["A", "B"]
-    assert findings[0].severity.value == "WARNING"
-    assert findings[0].details == {"predecessor_count": 0}
-    assert findings[1].details == {"successor_count": 0}
+    assert by_rule == {
+        "OPEN_START": ["A", "E"],
+        "OPEN_FINISH": ["B", "E", "M", "P"],
+    }
+    assert [item for item in findings if item.activity_id in ("D", "F")] == []
+    open_start = next(item for item in findings if item.rule_id is ScheduleCheckRuleId.OPEN_START)
+    assert open_start.severity.value == "WARNING"
+    assert open_start.details == {"predecessor_count": 0}
+    open_finish = next(item for item in findings if item.rule_id is ScheduleCheckRuleId.OPEN_FINISH)
+    assert open_finish.details == {"successor_count": 0}
 
 
 def test_constraints_are_classified_and_mandatory_is_a_warning():
@@ -74,8 +98,9 @@ def test_constraints_are_classified_and_mandatory_is_a_warning():
     assert by_rule[ScheduleCheckRuleId.MANDATORY_CONSTRAINT].severity.value == "WARNING"
     assert by_rule[ScheduleCheckRuleId.MANDATORY_CONSTRAINT].activity_id == "A"
     assert by_rule[ScheduleCheckRuleId.MANDATORY_CONSTRAINT].details == {
-        "constraint_date": "2026-10-30",
-        "constraint_type": "MANDATORY_FINISH",
+        "constraint_dates": "2026-10-30",
+        "constraint_types": "MANDATORY_FINISH",
+        "constraint_count": 1,
         "mandatory": True,
     }
     assert by_rule[ScheduleCheckRuleId.ACTIVITY_CONSTRAINT].severity.value == "INFO"
@@ -428,4 +453,203 @@ def test_findings_are_stable_and_leave_the_calculation_input_alone():
     assert [item.rule_id.value for item in first] == sorted(
         [item.rule_id.value for item in first], key=lambda value: _RULE_INDEX[value]
     )
+
+
+def test_constraint_analyses_count_activities_and_honour_helps_exclusions():
+    """Help p.39: the Constraints tab is a percentage of activities, and it drops four things.
+
+    "Completed activities, WBS Summary activities, Level of Effort activities, and start
+    constraints applied to started activities are not included in this analysis"
+    (engineering-v26 pages.txt:30045-30058). Counting one finding per constraint would weigh
+    activity A three times against a population that counts it once, and a start constraint on
+    work already under way would be reported as though Help asked for it.
+    """
+    source = _source(
+        Activity("A", 1),
+        Activity("C", 1, status=ActivityStatus.COMPLETED),
+        Activity("W", 1, activity_type=ActivityType.WBS_SUMMARY),
+        Activity("L", 1, activity_type=ActivityType.LEVEL_OF_EFFORT),
+        Activity("P", 1, status=ActivityStatus.IN_PROGRESS, actual_start=date(2026, 1, 4)),
+        constraints=(
+            ActivityConstraint("A", ConstraintType.MANDATORY_START, date(2026, 2, 1)),
+            ActivityConstraint("A", ConstraintType.MANDATORY_FINISH, date(2026, 4, 1)),
+            ActivityConstraint("A", ConstraintType.FINISH_NO_LATER_THAN, date(2026, 5, 1)),
+            ActivityConstraint("C", ConstraintType.MANDATORY_FINISH, date(2026, 1, 5)),
+            ActivityConstraint("W", ConstraintType.MANDATORY_START, date(2026, 1, 5)),
+            ActivityConstraint("L", ConstraintType.MANDATORY_START, date(2026, 1, 5)),
+            ActivityConstraint("P", ConstraintType.START_NO_EARLIER_THAN, date(2026, 1, 6)),
+            ActivityConstraint("P", ConstraintType.MANDATORY_FINISH, date(2026, 3, 6)),
+        ),
+    )
+
+    findings = evaluate_schedule_checks(source)
+    hard = [item for item in findings if item.rule_id is ScheduleCheckRuleId.MANDATORY_CONSTRAINT]
+    soft = [item for item in findings if item.rule_id is ScheduleCheckRuleId.ACTIVITY_CONSTRAINT]
+
+    assert [item.activity_id for item in hard] == ["A", "P"]
+    assert [item.activity_id for item in soft] == ["A"]
+    assert hard[0].details == {
+        "constraint_types": "MANDATORY_FINISH,MANDATORY_START",
+        "constraint_dates": "2026-02-01,2026-04-01",
+        "constraint_count": 2,
+        "mandatory": True,
+    }
+    assert hard[0].severity.value == "WARNING"
+    assert soft[0].details == {
+        "constraint_types": "FINISH_NO_LATER_THAN",
+        "constraint_dates": "2026-05-01",
+        "constraint_count": 1,
+        "mandatory": False,
+    }
+    assert "START_NO_EARLIER_THAN" not in " ".join(item.message for item in findings)
+
+
+
+
+def _exclusion_source():
+    """One schedule that exercises every exclusion clause on Help's Check Schedule sheet."""
+    return _source(
+        Activity("A", 1),
+        Activity("B", 1),
+        Activity("C", 1, status=ActivityStatus.COMPLETED),
+        Activity("D", 1, status=ActivityStatus.COMPLETED),
+        Activity("W", 1, activity_type=ActivityType.WBS_SUMMARY),
+        Activity("L", 1, activity_type=ActivityType.LEVEL_OF_EFFORT),
+        Activity("M", 0, activity_type=ActivityType.START_MILESTONE),
+        Activity("P", 1, status=ActivityStatus.IN_PROGRESS, actual_start=date(2026, 1, 4)),
+        relationships=(
+            Relationship("A", "B"),
+            Relationship("C", "D", lag=-3),
+            Relationship("D", "A", lag=400),
+            Relationship("A", "P", type=RelationshipType.SS),
+        ),
+        constraints=(
+            ActivityConstraint("A", ConstraintType.MANDATORY_START, date(2026, 2, 1)),
+            ActivityConstraint("A", ConstraintType.MANDATORY_FINISH, date(2026, 4, 1)),
+            ActivityConstraint("A", ConstraintType.FINISH_NO_LATER_THAN, date(2026, 5, 1)),
+            ActivityConstraint("C", ConstraintType.MANDATORY_FINISH, date(2026, 1, 5)),
+            ActivityConstraint("W", ConstraintType.MANDATORY_START, date(2026, 1, 5)),
+            ActivityConstraint("P", ConstraintType.START_NO_EARLIER_THAN, date(2026, 1, 6)),
+            ActivityConstraint("P", ConstraintType.MANDATORY_FINISH, date(2026, 3, 6)),
+        ),
+    )
+
+
+def test_rule_populations_are_the_population_each_analysis_read():
+    """A shrunken numerator must divide by the shrunken population, not the whole project."""
+    source = _exclusion_source()
+    date_result = SimpleNamespace(
+        floats={
+            "A": SimpleNamespace(total_float=-1),
+            "C": SimpleNamespace(total_float=-2),
+            "L": SimpleNamespace(total_float=-3),
+            "Z": SimpleNamespace(total_float=-4),
+        }
+    )
+
+    bases = schedule_check_rule_populations(source, date_result=date_result)
+
+    assert bases == {
+        # Logic keeps Level of Effort and drops Completed, WBS Summary, and the predecessor duty
+        # for started work and start milestones.
+        "OPEN_START": 3,
+        "OPEN_FINISH": 5,
+        # The four relationship analyses lose the finished pair C -> D, none of the others.
+        "NEGATIVE_LAG": 3,
+        "POSITIVE_LAG": 3,
+        "LONG_LAG": 3,
+        "NON_FINISH_TO_START": 3,
+        # The two constraint analyses read the four activities Help leaves, per p. 39.
+        "MANDATORY_CONSTRAINT": 4,
+        "ACTIVITY_CONSTRAINT": 4,
+        # The activity-centred rules drop WBS Summary and Level of Effort from their loops.
+        "OUT_OF_SEQUENCE": 6,
+        "DANGLING_START": 6,
+        "DANGLING_FINISH": 6,
+        "INVALID_PROGRESS_DATE": 6,
+        # Completed and Level of Effort floats are out; an id the input never described stays in.
+        "NEGATIVE_FLOAT": 2,
+    }
+    findings = evaluate_schedule_checks(source, date_result=date_result)
+    counts = {rule_id.value: 0 for rule_id in ScheduleCheckRuleId}
+    for item in findings:
+        counts[item.rule_id.value] += 1
+    assert counts["NEGATIVE_LAG"] == 0, "a finished pair was reported"
+    assert counts["NEGATIVE_FLOAT"] == 2
+    for rule_id, base in bases.items():
+        assert counts[rule_id] <= base, f"{rule_id} reports {counts[rule_id]} over a base of {base}"
+
+
+def test_payload_publishes_the_analysed_base_next_to_each_count():
+    source = _exclusion_source()
+    bases = schedule_check_rule_populations(source)
+    findings = evaluate_schedule_checks(source)
+    payload = build_schedule_check_payload(
+        findings,
+        scope={"tenant_id": "T", "project_id": "P", "project_revision": 9},
+        snapshot_id="S-9",
+        snapshot_hash="a" * 64,
+        calculation_run_identity="b" * 64,
+        population={"activities": 8, "relationships": 4},
+        rule_populations=bases,
+    )
+
+    entries = {rule["rule_id"]: rule for rule in payload["rules"]}
+    assert entries["NEGATIVE_LAG"]["analysed"] == 3
+    assert entries["OPEN_START"]["analysed"] == 3
+    assert entries["MANDATORY_CONSTRAINT"]["analysed"] == 4
+    assert payload["population"] == {"activities": 8, "relationships": 4}
+    # NEGATIVE_FLOAT has no float to be excluded from without a calculation, so it is the one
+    # rule that keeps the whole-project denominator instead of a base of its own.
+    assert "analysed" not in entries["NEGATIVE_FLOAT"]
+    for entry in payload["rules"]:
+        if "analysed" in entry:
+            assert entry["count"] <= entry["analysed"], entry
+
+    # A caller that passes no census keeps the old contract: no rule carries a base of its own.
+    plain = build_schedule_check_payload(
+        findings,
+        scope={"tenant_id": "T", "project_id": "P", "project_revision": 9},
+        snapshot_id="S-9",
+        snapshot_hash="a" * 64,
+        calculation_run_identity="b" * 64,
+        population={"activities": 8, "relationships": 4},
+    )
+    assert all("analysed" not in rule for rule in plain["rules"])
+
+    partial = build_schedule_check_payload(
+        findings,
+        scope={"tenant_id": "T", "project_id": "P", "project_revision": 9},
+        snapshot_id="S-9",
+        snapshot_hash="a" * 64,
+        calculation_run_identity="b" * 64,
+        population={"activities": 8, "relationships": 4},
+        rule_populations={"NEGATIVE_LAG": 3},
+    )
+    listed = {rule["rule_id"]: rule for rule in partial["rules"]}
+    assert listed["NEGATIVE_LAG"]["analysed"] == 3
+    assert "analysed" not in listed["OPEN_START"]
+
+
+def test_payload_refuses_a_base_that_cannot_hold_its_own_count():
+    source = _exclusion_source()
+    findings = evaluate_schedule_checks(source)
+    with pytest.raises(ValueError, match="is not a declared rule"):
+        build_schedule_check_payload(
+            findings,
+            scope={"tenant_id": "T", "project_id": "P", "project_revision": 9},
+            snapshot_id="S-9",
+            snapshot_hash="a" * 64,
+            calculation_run_identity="b" * 64,
+            rule_populations={"NOT_A_RULE": 4},
+        )
+    with pytest.raises(ValueError, match="reports 2 findings over an analysed base of 1"):
+        build_schedule_check_payload(
+            findings,
+            scope={"tenant_id": "T", "project_id": "P", "project_revision": 9},
+            snapshot_id="S-9",
+            snapshot_hash="a" * 64,
+            calculation_run_identity="b" * 64,
+            rule_populations={"MANDATORY_CONSTRAINT": 1},
+        )
 
