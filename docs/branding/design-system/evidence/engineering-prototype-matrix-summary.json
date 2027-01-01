@@ -1,0 +1,81 @@
+{
+  "generatedAt": "2026-12-05T16:51:42.095Z",
+  "inventoryTopics": 909,
+  "counts": {
+    "VERIFIED": 104,
+    "PARTIAL": 215,
+    "REMAINING": 590
+  },
+  "byChapter": {
+    "2 Getting Started": {
+      "VERIFIED": 13,
+      "PARTIAL": 58,
+      "REMAINING": 18,
+      "total": 89
+    },
+    "3 Structuring Projects": {
+      "VERIFIED": 24,
+      "PARTIAL": 38,
+      "REMAINING": 110,
+      "total": 172
+    },
+    "4 Working with the EPS": {
+      "VERIFIED": 0,
+      "PARTIAL": 0,
+      "REMAINING": 18,
+      "total": 18
+    },
+    "5 Developing Projects": {
+      "VERIFIED": 27,
+      "PARTIAL": 26,
+      "REMAINING": 69,
+      "total": 122
+    },
+    "6 Managing Projects": {
+      "VERIFIED": 3,
+      "PARTIAL": 24,
+      "REMAINING": 95,
+      "total": 122
+    },
+    "7 Customizing Activity Layouts": {
+      "VERIFIED": 17,
+      "PARTIAL": 19,
+      "REMAINING": 75,
+      "total": 111
+    },
+    "8 Tracking Projects": {
+      "VERIFIED": 0,
+      "PARTIAL": 38,
+      "REMAINING": 35,
+      "total": 73
+    },
+    "9 Grouping, Filtering, and Summarizing Data": {
+      "VERIFIED": 19,
+      "PARTIAL": 11,
+      "REMAINING": 4,
+      "total": 34
+    },
+    "11 Tools": {
+      "VERIFIED": 0,
+      "PARTIAL": 1,
+      "REMAINING": 56,
+      "total": 57
+    },
+    "12 Administration": {
+      "VERIFIED": 0,
+      "PARTIAL": 0,
+      "REMAINING": 98,
+      "total": 98
+    },
+    "13 Reference": {
+      "VERIFIED": 1,
+      "PARTIAL": 0,
+      "REMAINING": 12,
+      "total": 13
+    }
+  },
+  "remainingByBasis": {
+    "named in a capability rule": 115,
+    "section has no prototype surface": 475
+  }
+}
