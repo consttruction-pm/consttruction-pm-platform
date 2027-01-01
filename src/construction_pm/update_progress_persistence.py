@@ -245,9 +245,137 @@ class SQLiteUpdateProgressRunStore:
         return [_row_to_summary(row) for row in cursor.fetchall()]
 
 
+class PostgresUpdateProgressRunStore:
+    """The same register on the deployment's PostgreSQL connection.
+
+    ``initialize_schema()`` is the migration step's entry point: the DDL and nothing else, because
+    the step's transaction owns the commit -- a step body that commits is the CB-15 failure shape.
+    ``initialize()`` adds the commit for a caller that owns its own connection, exactly as the SQLite
+    twin's ``initialize`` does. No constructor runs DDL, so a store built while the WSGI app is being
+    assembled cannot fail the boot.
+
+    The write belongs to the transaction that carried it and not to this store, the way the other
+    run registers hold it: one row per Apply, and a request that fails afterwards must not leave a
+    run the dialog never showed. Duplicate detection is therefore a read before the insert rather
+    than a driver-specific exception, so the same refusal code comes out of either engine.
+    """
+
+    placeholder = "%s"
+
+    def __init__(self, connection: Any) -> None:
+        self.connection = connection
+
+    def _sql(self, statement: str) -> str:
+        return statement.replace("?", self.placeholder)
+
+    def initialize_schema(self) -> None:
+        self.connection.execute(_CREATE_SQLITE)
+        self.connection.execute(_CREATE_INDEX)
+
+    def initialize(self) -> None:
+        self.initialize_schema()
+        commit = getattr(self.connection, "commit", None)
+        if callable(commit):
+            commit()
+
+    def insert(self, payload: dict[str, Any]) -> dict[str, Any]:
+        digest = content_sha256(_digest_subset(payload))
+        if digest != payload.get("content_sha256"):
+            raise UpdateProgressPersistenceError(
+                "UPDATE_PROGRESS_RUN_HASH_MISMATCH",
+                {"run_id": payload.get("run_id"), "expected": payload.get("content_sha256")},
+            )
+        run_id = payload["run_id"]
+        scope = payload["scope"]
+        existing = self.connection.execute(
+            self._sql(
+                "SELECT run_id FROM " + UPDATE_PROGRESS_RUNS_TABLE
+                + " WHERE tenant_id = ? AND project_id = ? AND run_id = ?"
+            ),
+            (scope["tenant_id"], scope["project_id"], run_id),
+        ).fetchone()
+        if existing is not None:
+            raise UpdateProgressPersistenceError(
+                "UPDATE_PROGRESS_RUN_DUPLICATE", {"run_id": run_id}
+            )
+        plan = payload["plan"]
+        self.connection.execute(
+            self._sql(
+                "INSERT INTO "
+                + UPDATE_PROGRESS_RUNS_TABLE
+                + " (run_id, tenant_id, project_id, project_revision, actor_user_id,"
+                " requested_at, scope_mode, recalculate_mode, previous_data_date, new_data_date,"
+                " settings_revision, considered_count, changed_count, refused_count,"
+                " updated_activity_ids, progress_event_ids, totals, plan_payload, content_sha256,"
+                " recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+            ),
+            (
+                run_id,
+                scope["tenant_id"],
+                scope["project_id"],
+                scope["project_revision"],
+                payload["actor_user_id"],
+                payload["requested_at"],
+                payload["scope_mode"],
+                payload["recalculate_mode"],
+                payload["previous_data_date"],
+                payload["new_data_date"],
+                payload["settings_revision"],
+                int(plan["counts"]["considered"]),
+                int(plan["counts"]["changed"]),
+                int(plan["counts"]["refused"]),
+                json.dumps(list(payload["updated_activity_ids"])),
+                json.dumps(list(payload["progress_event_ids"])),
+                json.dumps(payload["totals"], sort_keys=True),
+                json.dumps(plan, sort_keys=True),
+                digest,
+                payload.get("recorded_at") or payload["requested_at"],
+            ),
+        )
+        return payload
+
+    def get(self, scope: BackendScope, run_id: str) -> dict[str, Any] | None:
+        columns = ", ".join(PAYLOAD_COLUMNS)
+        row = self.connection.execute(
+            self._sql(
+                f"SELECT {columns} FROM " + UPDATE_PROGRESS_RUNS_TABLE
+                + " WHERE tenant_id = ? AND project_id = ? AND run_id = ?"
+            ),
+            (scope.tenant_id, scope.project_id, run_id),
+        ).fetchone()
+        if row is None:
+            return None
+        payload = dict(zip(PAYLOAD_COLUMNS, tuple(row)))
+        payload["scope"] = {
+            "tenant_id": payload.pop("tenant_id"),
+            "project_id": payload.pop("project_id"),
+            "project_revision": payload.pop("project_revision"),
+        }
+        payload["plan"] = json.loads(payload["plan_payload"])
+        payload["updated_activity_ids"] = json.loads(payload["updated_activity_ids"])
+        payload["progress_event_ids"] = json.loads(payload["progress_event_ids"])
+        payload["totals"] = json.loads(payload["totals"])
+        payload["verified"] = content_sha256(_digest_subset(payload)) == payload["content_sha256"]
+        return payload
+
+    def list_rows(
+        self, scope: BackendScope, *, limit: int = DEFAULT_LIST_LIMIT
+    ) -> list[dict[str, Any]]:
+        columns = ", ".join(SUMMARY_COLUMNS.names)
+        cursor = self.connection.execute(
+            self._sql(
+                f"SELECT {columns} FROM {UPDATE_PROGRESS_RUNS_TABLE}"
+                " WHERE tenant_id = ? AND project_id = ? ORDER BY requested_at DESC LIMIT ?"
+            ),
+            (scope.tenant_id, scope.project_id, int(limit)),
+        )
+        return [_row_to_summary(row) for row in cursor.fetchall()]
+
+
 __all__ = [
     "DEFAULT_LIST_LIMIT",
     "MAX_LIST_LIMIT",
+    "PostgresUpdateProgressRunStore",
     "SQLiteUpdateProgressRunStore",
     "SUMMARY_COLUMNS",
     "UPDATE_PROGRESS_RUNS_TABLE",

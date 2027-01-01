@@ -772,7 +772,7 @@ over the stored tab and refuses a field the tab does not have
 (`src/construction_pm/http/project_lifecycle_routes.py:7814`, `:7916-7919`,
 `:8472`); both runtimes hand the policy to both surfaces
 (`src/construction_pm/preview/runtime.py:2237`, `:2291`;
-`src/construction_pm/deployment/production_runtime.py:1373`, `:1538`); the
+`src/construction_pm/deployment/production_runtime.py:1374`, `:1538`); the
 whole-row rewrites carry the tab
 (`src/construction_pm/administration_application.py:348`, `:726`, `:926`); and
 the dialog ships the section with its notice
@@ -1825,7 +1825,7 @@ abbreviation straight to the route and expects 400 `ADMIN_TIME_PERIOD_ABBREVIATI
 expects 400 for a 41-character ceiling and a 99-hour day, and scenario 06 expects 409
 `ADMIN_PREFERENCES_REVISION_CONFLICT` from a stale write. Every one of them lands in the harness's
 network capture, so the artifact would read as four unexplained API failures unless the harness explains
-them, which is what `attributeWitnessNoise` is for (`apps/web/e2e/witness-boot.mjs:140-185`): it publishes
+them, which is what `attributeWitnessNoise` is for (`apps/web/e2e/witness-boot.mjs:235-280`): it publishes
 the untouched capture as `rawApiFailures`, the pairing as `claimedApiFailures`, and leaves the field the
 gate judges holding only `unclaimedApiFailures`.
 
@@ -2183,7 +2183,7 @@ While this unit sat in review main moved twice: #2841 landed `src/construction_p
 CB-69/#2843 landed 11 paths under `apps/web/src/` plus `apps/web/styles.css` and
 `apps/web/public/styles.css`. The first was measurable out of the read set - the composition takes the
 MCP transport only inside `if mcp_gateway is not None and identity_service is not None and oauth_service
-is not None:` (`http/production_composition.py:2276-2278`), those parameters default to `None`
+is not None:` (`http/production_composition.py:2402-2404`), those parameters default to `None`
 (`:1763-1768`), `preview/runtime.py` names none of them (`:3151`, over the boot command at
 `preview-e2e.mjs:4977-4990`), and a `-X importtime` boot of that command logged 715 module imports -
 `production_composition` and `project_website_routes` among them, zero mcp-named - so a carry across
@@ -2335,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2711`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2924`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a
@@ -2353,7 +2353,7 @@ an AST walk that fails if any `try` returns to that function.
 
 Residual booked, not buried: the P6 activity-layout repository composed in
 `src/construction_pm/deployment/production_runtime.py` is not threaded into `_build_project_website_routes` —
-the single composition point is `src/construction_pm/http/production_composition.py:2355` — so a served
+the single composition point is `src/construction_pm/http/production_composition.py:2481` — so a served
 deployment answers the canonical Activity Table (default) for the activity family while tracking layouts
 enumerate fully from their own store. Threading that repository is PUB-001b's booked residual and the next
 unit's code task, not a Help question; the legs and scenario 06 are written so that more activity layouts only
@@ -2414,7 +2414,7 @@ and `404` is the answer the same request gets from an administrator. Pinned by
 `test_a_missing_note_now_refuses_as_missing_before_the_privilege`, which runs both identities.
 
 The wire channel was measured, not assumed: `error_dto` publishes the attribution under `detail`
-(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:13966-13988`)
+(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:14215-14238`)
 forwards that key as the envelope's `details`, and `apps/web/src/client.ts:17,257` already carry the field into the
 tab. A new top-level key would have been dropped on the floor - `_admin_reply`
 (`src/construction_pm/http/project_lifecycle_routes.py:7722-7743`) rebuilds the refusal from `code`, `category` and
@@ -2588,7 +2588,7 @@ Three defects this unit's own instrument had to learn, each measured on a red di
    whether the button owns its own press point, and that census travels into the artifact (`customizePress`, `menu`), so
    a press that would miss reports its geometry instead of waiting out a timeout that describes nothing.
 2. *An assertion inside `finally` destroyed the evidence that would have explained it.* The noise-accounting check ran
-   after the legs were recorded but before the witness was serialised, and `apps/web/e2e/witness-boot.mjs:65-69` is
+   after the legs were recorded but before the witness was serialised, and `apps/web/e2e/witness-boot.mjs:147-151` is
    explicit: "Call it before serialising on every exit path, green or not." Run 51876096951 therefore shipped a
    1,964-byte artifact holding two logs and no witness.json - `ASSERTION_FAILED: noise the walk cannot account for:
    {"claimed":0,"unclaimed":0,"unusedClaims":4}` thrown at harness :1343 - so the red could only be read from the job
@@ -2717,7 +2717,7 @@ tree split on LF only, and
 wrong. A renumbering that breaks a quote now reddens the unit instead of quietly re-aiming a comment. The other `pages.txt` citations numbered in the 23xxx range were resolved while this was being written, and they are
 correct: `summarize.py:5`, `summarize_persistence.py:4` and `project_lifecycle_routes.py:1141,3746` cite
 `:23396-23420` for the roll-up passage, printed at `:23402-23410` inside that range, and
-`deployment/migrations.py:1791` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
+`deployment/migrations.py:1820` cites `:23527-23532` for the Project Baseline sentence at `:23530-23532`. So the
 defect is confined to the file this unit touched, and what stays open is coverage rather than correctness —
 HS-018's gate resolves the register's citations against the tree, and nothing yet does that for the ones in
 `src/`, which is why this drift survived PUB-001's landing. Booked as PUB-001e.
@@ -5024,7 +5024,7 @@ that count rather than missing from it: `tests/test_key_matrix_check.py:508-511`
 
 **Legs named as broken, kept in the log instead of deleted.** The first full run of
 `tests/test_key_matrix_check.py` reported `1 failed, 30 passed in 589.93s` with
-`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:927` showing
+`test_every_collision_refusal_is_proven_to_bite` at `tests/test_key_matrix_check.py:930` showing
 `returncode 143` and no output at all: that was this host's 600-second launcher cap killing node,
 not the tree refusing - the leg's own subprocess timeout is 1800s
 (`tests/test_key_matrix_check.py:909`), and run alone on the same working copy it is

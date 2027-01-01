@@ -77,8 +77,10 @@ const EXPECT = {
     // active window beside the /documentation/ tab that Ctrl+F1 had just opened. The blocked set does not move:
     // K130 stays BLOCKED, and KB-03 re-earned its text rather than its verdict - the row is blocked on the
     // absent spelling surface, which a fresh dump cannot supply.
-    statuses: { VERIFIED: 91, BLOCKED: 21, "DOCUMENTED DIVERGENCE": 24 },
-    blocked: ["ENG-KEY-K005", "ENG-KEY-K009", "ENG-KEY-K014", "ENG-KEY-K023", "ENG-KEY-K026", "ENG-KEY-K033",
+    statuses: { VERIFIED: 92, BLOCKED: 20, "DOCUMENTED DIVERGENCE": 24 },
+    // K023 leaves this list with its flip (RESOLVED_BY_2920): the served dissolve family answered on 3aefe9b1c,
+    // so the row is no longer blocked on the missing route registration this census was pinning.
+    blocked: ["ENG-KEY-K005", "ENG-KEY-K009", "ENG-KEY-K014", "ENG-KEY-K026", "ENG-KEY-K033",
       "ENG-KEY-K034", "ENG-KEY-K038", "ENG-KEY-K039", "ENG-KEY-K040", "ENG-KEY-K047", "ENG-KEY-K049",
       "ENG-KEY-K050", "ENG-KEY-K052", "ENG-KEY-K058", "ENG-KEY-K086", "ENG-KEY-K104", "ENG-KEY-K105",
       "ENG-KEY-K110", "ENG-KEY-K119", "ENG-KEY-K130"],

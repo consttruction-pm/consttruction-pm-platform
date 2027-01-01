@@ -893,7 +893,7 @@ CLAIMED_BLOCK = "report.noiseAttribution = attribution;"
 def _judged_field_clobbered(text: str) -> bool:
     """True when a harness re-assigns `apiFailures` after handing it to the attributor.
 
-    ``attributeWitnessNoise`` (apps/web/e2e/witness-boot.mjs:140-185) publishes the untouched capture as
+    ``attributeWitnessNoise`` (apps/web/e2e/witness-boot.mjs:235-280) publishes the untouched capture as
     `rawApiFailures`, the pairing as `claimedApiFailures`, and then shrinks the judged field to what no
     assertion explained. Re-assigning it afterwards restores the full capture, and the CI verdict
     (docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs:106-109) reads the judged field alone.

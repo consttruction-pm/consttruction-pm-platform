@@ -219,7 +219,13 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         77,
         78,
         79,
-    ]
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "summarize-store-registers",
@@ -247,7 +253,13 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         "ai-credit-pricing",
         "ai-credit-settlement",
         "ai-credit-sharing",
-    ]
+        "portfolio-selection-session-table",
+        "scenario-reflection-registers",
+        "apply-actuals-registers",
+        "update-progress-register",
+        "constraint-register",
+        "resource-assignment-progress-columns",
+        ]
     assert not report.failed
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 54))

@@ -41,6 +41,7 @@ from ..application.project_lifecycle import (
     SessionError,
 )
 from ..application.project_lifecycle_api import ProjectLifecycleAPI, SessionResponse
+from ..ai_action_boundary import AIActionProposal
 from ..ai_action_runtime import AIActionRuntime, AIActionRuntimeContext, AIActionRuntimeError
 from ..ai_assistant_orchestration import (
     AIAssistantProviderError,
@@ -11613,6 +11614,9 @@ class ProjectLifecycleHttpRoutes:
                     elif len(parts) == 5 and parts[3] == "proposals" and parts[4]:
                         read_operation = "get"
                         read_proposal_id = parts[4]
+                    elif len(parts) == 4 and parts[3] == "tools":
+                        read_operation = "tools"
+                        read_proposal_id = None
                     else:
                         return self._error(404, "ROUTE_NOT_FOUND", "error.route.not_found")
                     # Proposal payloads may contain actionable or sensitive project changes.
@@ -11636,6 +11640,10 @@ class ProjectLifecycleHttpRoutes:
                         roles=session.roles,
                         session_id=session.session_id,
                     )
+                    if read_operation == "tools":
+                        return self._json(
+                            200, self._ai_action_tools_catalog(context, session)
+                        )
                     if read_operation == "list":
                         records = self._ai_action_runtime.list_proposals(runtime_context)
                     else:
@@ -11885,34 +11893,54 @@ class ProjectLifecycleHttpRoutes:
                 payload = json.loads(body.decode("utf-8") or "{}")
                 if not isinstance(payload, dict):
                     return self._error(400, "PROJECT_REQUEST_INVALID", "error.request.invalid")
-                response = self._api.create_project(
-                    session_id,
-                    str(payload.get("project_id", "")),
-                    str(payload.get("name", "")),
-                    description=payload.get("description", ""),
-                    start_date=payload.get("start_date"),
-                    date_system=payload.get("date_system", "gregorian"),
-                    primary_calendar_id=payload.get("primary_calendar_id"),
-                    business_domain=payload.get("business_domain", ""),
-                    obs_responsible_manager=payload.get("obs_responsible_manager", ""),
-                    website_url=payload.get("website_url", ""),
-                    default_activity_type=payload.get(
-                        "default_activity_type", "Task Dependent"
-                    ),
-                    default_percent_complete_type=payload.get(
-                        "default_percent_complete_type", "DURATION"
-                    ),
-                    default_duration_type=payload.get(
-                        "default_duration_type", "Fixed Duration & Units"
-                    ),
-                    default_cost_account_id=payload.get("default_cost_account_id", ""),
-                    obs_id=payload.get("obs_id", ""),
-                    activity_id_prefix=payload.get("activity_id_prefix", ""),
-                    activity_id_suffix=payload.get("activity_id_suffix", ""),
-                    activity_id_increment=payload.get("activity_id_increment", 10),
-                    increment_activity_id=payload.get("increment_activity_id", False),
-                    now=now,
-                )
+                try:
+                    response = self._api.create_project(
+                        session_id,
+                        str(payload.get("project_id", "")),
+                        str(payload.get("name", "")),
+                        description=payload.get("description", ""),
+                        start_date=payload.get("start_date"),
+                        date_system=payload.get("date_system", "gregorian"),
+                        primary_calendar_id=payload.get("primary_calendar_id"),
+                        business_domain=payload.get("business_domain", ""),
+                        obs_responsible_manager=payload.get("obs_responsible_manager", ""),
+                        website_url=payload.get("website_url", ""),
+                        default_activity_type=payload.get(
+                            "default_activity_type", "Task Dependent"
+                        ),
+                        default_percent_complete_type=payload.get(
+                            "default_percent_complete_type", "DURATION"
+                        ),
+                        default_duration_type=payload.get(
+                            "default_duration_type", "Fixed Duration & Units"
+                        ),
+                        default_cost_account_id=payload.get("default_cost_account_id", ""),
+                        obs_id=payload.get("obs_id", ""),
+                        activity_id_prefix=payload.get("activity_id_prefix", ""),
+                        activity_id_suffix=payload.get("activity_id_suffix", ""),
+                        activity_id_increment=payload.get("activity_id_increment", 10),
+                        increment_activity_id=payload.get("increment_activity_id", False),
+                        now=now,
+                    )
+                except ProjectLifecycleError:
+                    # Every labelled lifecycle refusal (a missing id, a missing name,
+                    # an id longer than the tenant's ceiling, a missing OBS node) keeps
+                    # travelling to the handler that already answers it, unchanged.
+                    raise
+                except ValueError as exc:
+                    # A project id that is already taken in this tenant is the one
+                    # refusal the stores raise as a bare ValueError, from both
+                    # repositories: preview/storage.py:1559 and the pre-check in
+                    # postgres_project_lifecycle.py:create_for_user. It is neither a
+                    # bad request shape (400) nor a server fault (503): the resource the
+                    # client named already exists and nothing was written, so 409 with
+                    # the stable code, retryable false, and no new project. Any other
+                    # ValueError keeps its previous route-wide answer.
+                    if _stable_error_code(exc, "") != "PROJECT_ALREADY_EXISTS":
+                        raise
+                    return self._error(
+                        409, "PROJECT_ALREADY_EXISTS", "error.project.already_exists"
+                    )
                 self._record_audit(
                     tenant_id=response.context.tenant_id,
                     project_id=response.context.project_id,
@@ -14219,6 +14247,64 @@ class ProjectLifecycleHttpRoutes:
             entity_id=entity_id,
             detail=detail,
         )
+
+    def _ai_action_tools_catalog(
+        self, context: Any, session: Any
+    ) -> dict[str, object]:
+        """The registered AI tools and whether this subject may propose each.
+
+        The registry is server-owned -- a client cannot choose a tool's privilege
+        or approval policy -- so the read exposes exactly what ``AIActionRuntime``
+        holds. ``permitted`` is the permission adapter's own answer for this
+        subject, the same check ``propose`` runs, so a client sees the refusal it
+        would get before sending a proposal. The probe is fail-closed: a tool
+        whose check raises is listed as not permitted.
+        """
+
+        entries: list[dict[str, object]] = []
+        for tool_name in sorted(self._ai_action_runtime.tools):
+            definition = self._ai_action_runtime.tools[tool_name]
+            permitted = False
+            try:
+                probe = AIActionProposal(
+                    tenant_id=context.tenant_id,
+                    project_id=context.project_id,
+                    proposal_id="catalog",
+                    tool_name=definition.tool_name,
+                    action=definition.action,
+                    requires_human_approval=definition.requires_human_approval,
+                    requested_by=session.user_id,
+                    project_revision_id=str(context.revision),
+                    resource_domain=definition.resource_domain,
+                )
+                permitted = bool(
+                    self._ai_action_runtime.permission_adapter.allowed(
+                        probe, subject_id=session.user_id
+                    )
+                )
+            except Exception:  # noqa: BLE001 - a probe never grants; it reports
+                permitted = False
+            entries.append(
+                {
+                    "tool_name": definition.tool_name,
+                    "action": definition.action,
+                    "resource_domain": definition.resource_domain,
+                    "requires_human_approval": definition.requires_human_approval,
+                    "description": definition.description,
+                    "input_schema": (
+                        None
+                        if definition.input_schema is None
+                        else dict(definition.input_schema)
+                    ),
+                    "output_schema": (
+                        None
+                        if definition.output_schema is None
+                        else dict(definition.output_schema)
+                    ),
+                    "permitted": permitted,
+                }
+            )
+        return {"contract_version": "ai-action-runtime.v1", "tools": entries}
 
     @classmethod
     def _error(
