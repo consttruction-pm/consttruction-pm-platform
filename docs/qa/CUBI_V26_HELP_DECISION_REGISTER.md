@@ -1825,7 +1825,7 @@ abbreviation straight to the route and expects 400 `ADMIN_TIME_PERIOD_ABBREVIATI
 expects 400 for a 41-character ceiling and a 99-hour day, and scenario 06 expects 409
 `ADMIN_PREFERENCES_REVISION_CONFLICT` from a stale write. Every one of them lands in the harness's
 network capture, so the artifact would read as four unexplained API failures unless the harness explains
-them, which is what `attributeWitnessNoise` is for (`apps/web/e2e/witness-boot.mjs:140-185`): it publishes
+them, which is what `attributeWitnessNoise` is for (`apps/web/e2e/witness-boot.mjs:235-280`): it publishes
 the untouched capture as `rawApiFailures`, the pairing as `claimedApiFailures`, and leaves the field the
 gate judges holding only `unclaimedApiFailures`.
 
@@ -2588,7 +2588,7 @@ Three defects this unit's own instrument had to learn, each measured on a red di
    whether the button owns its own press point, and that census travels into the artifact (`customizePress`, `menu`), so
    a press that would miss reports its geometry instead of waiting out a timeout that describes nothing.
 2. *An assertion inside `finally` destroyed the evidence that would have explained it.* The noise-accounting check ran
-   after the legs were recorded but before the witness was serialised, and `apps/web/e2e/witness-boot.mjs:65-69` is
+   after the legs were recorded but before the witness was serialised, and `apps/web/e2e/witness-boot.mjs:147-151` is
    explicit: "Call it before serialising on every exit path, green or not." Run 51876096951 therefore shipped a
    1,964-byte artifact holding two logs and no witness.json - `ASSERTION_FAILED: noise the walk cannot account for:
    {"claimed":0,"unclaimed":0,"unusedClaims":4}` thrown at harness :1343 - so the red could only be read from the job
