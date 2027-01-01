@@ -2414,7 +2414,7 @@ and `404` is the answer the same request gets from an administrator. Pinned by
 `test_a_missing_note_now_refuses_as_missing_before_the_privilege`, which runs both identities.
 
 The wire channel was measured, not assumed: `error_dto` publishes the attribution under `detail`
-(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:13966-13988`)
+(`administration_application.py:1734-1747`), `_error` (`src/construction_pm/http/project_lifecycle_routes.py:14215-14238`)
 forwards that key as the envelope's `details`, and `apps/web/src/client.ts:17,257` already carry the field into the
 tab. A new top-level key would have been dropped on the floor - `_admin_reply`
 (`src/construction_pm/http/project_lifecycle_routes.py:7722-7743`) rebuilds the refusal from `code`, `category` and

@@ -381,7 +381,7 @@ toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:333	
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/job_services_routes.py:553	full-path	src/construction_pm/http/job_services_routes.py	server	1	def _parse_scope(path: str) -> tuple[str, list[str]] | None:
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1100	full-path	src/construction_pm/http/production_composition.py	server	1	differences=differences,
 toolbar	Tools Toolbar	130	5	src/construction_pm/http/production_composition.py:1120	full-path	src/construction_pm/http/production_composition.py	server	1	The service comes from :func:`compose_comparisons_service` -- the family's only
-toolbar	Tools Toolbar	135	5	src/construction_pm/http/project_lifecycle_routes.py:13135	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	# project-level setting" (pages.txt:12496, :12917, :13020, :13519). The option i
+toolbar	Tools Toolbar	135	5	src/construction_pm/http/project_lifecycle_routes.py:14115	full-path	src/construction_pm/http/project_lifecycle_routes.py	server	1	# Submitting and cancelling a durable run are write operations.
 toolbar	Tools Toolbar	130	5	src/construction_pm/job_services.py:700-707	full-path	src/construction_pm/job_services.py	server	1	) -> str | None:
 toolbar	Tools Toolbar	125	5	src/construction_pm/privilege_gates.py:297	full-path	src/construction_pm/privilege_gates.py	server	1	"global.add_edit_delete_cost_accounts": 482,
 toolbar	Tools Toolbar	130	5	src/construction_pm/privilege_gates.py:332	full-path	src/construction_pm/privilege_gates.py	server	1	# Ch.12's definitions block carries the two boxes Ch.14's Tools windows are buil
