@@ -220,10 +220,13 @@ def _step_function(name: str) -> ast.FunctionDef:
     return matches[0]
 
 
-def test_the_registry_carries_the_constraint_register_as_its_last_step() -> None:
-    step = PRODUCTION_STEPS[-1]
+def test_the_registry_carries_the_constraint_register_at_its_own_slot() -> None:
+    step = PRODUCTION_STEPS[83]
     assert step.version == 84, step.version
     assert step.name == "constraint-register", step.name
+    # Later steps append behind this one under rule 2, so the claim is the slot and
+    # the neighbours rather than the tail of the registry.
+    assert PRODUCTION_STEPS[-1].version > step.version
     assert [item.version for item in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     ), "the registry is not contiguous"

@@ -178,7 +178,7 @@ def test_a_database_recorded_through_step_59_applies_the_register_once() -> None
 
     # The change-claim, procurement, Project Checker and drift-settlement registers follow on the same boot;
     # the claim is that this one arrives exactly once, ahead of them.
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "change-claim-register",
