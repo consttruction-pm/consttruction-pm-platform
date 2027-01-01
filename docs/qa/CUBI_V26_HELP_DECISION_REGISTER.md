@@ -772,7 +772,7 @@ over the stored tab and refuses a field the tab does not have
 (`src/construction_pm/http/project_lifecycle_routes.py:7814`, `:7916-7919`,
 `:8472`); both runtimes hand the policy to both surfaces
 (`src/construction_pm/preview/runtime.py:2237`, `:2291`;
-`src/construction_pm/deployment/production_runtime.py:1373`, `:1538`); the
+`src/construction_pm/deployment/production_runtime.py:1374`, `:1538`); the
 whole-row rewrites carry the tab
 (`src/construction_pm/administration_application.py:348`, `:726`, `:926`); and
 the dialog ships the section with its notice
@@ -2183,7 +2183,7 @@ While this unit sat in review main moved twice: #2841 landed `src/construction_p
 CB-69/#2843 landed 11 paths under `apps/web/src/` plus `apps/web/styles.css` and
 `apps/web/public/styles.css`. The first was measurable out of the read set - the composition takes the
 MCP transport only inside `if mcp_gateway is not None and identity_service is not None and oauth_service
-is not None:` (`http/production_composition.py:2276-2278`), those parameters default to `None`
+is not None:` (`http/production_composition.py:2402-2404`), those parameters default to `None`
 (`:1763-1768`), `preview/runtime.py` names none of them (`:3151`, over the boot command at
 `preview-e2e.mjs:4977-4990`), and a `-X importtime` boot of that command logged 715 module imports -
 `production_composition` and `project_website_routes` among them, zero mcp-named - so a carry across
@@ -2335,7 +2335,7 @@ fails as `WEBSITE_BODY_INVALID` rather than painting a partial tab, and a pre-st
 The second defect is the lesson this register exists to keep. Step 71 first read
 `ALTER TABLE p6_project_website ADD COLUMN IF NOT EXISTS …`, which is the shape step 39 and a dozen later steps
 use, and it is correct here: `apply_migrations` is reached only through `initialize_production_schema`, which
-takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2705`), so
+takes `pg_advisory_xact_lock` (`deployment/schema.py:40-51`, called from `production_runtime.py:2753`), so
 migration steps belong to the Postgres path and the SQLite register builds `p6_project_website` from
 `_SITE_DDL`, which already carries the three columns. Reading the file's own comment about SQLite — which is
 true of the *statement* but irrelevant to a step that never runs there — I replaced it with a plain ALTER and a
@@ -2353,7 +2353,7 @@ an AST walk that fails if any `try` returns to that function.
 
 Residual booked, not buried: the P6 activity-layout repository composed in
 `src/construction_pm/deployment/production_runtime.py` is not threaded into `_build_project_website_routes` —
-the single composition point is `src/construction_pm/http/production_composition.py:2355` — so a served
+the single composition point is `src/construction_pm/http/production_composition.py:2481` — so a served
 deployment answers the canonical Activity Table (default) for the activity family while tracking layouts
 enumerate fully from their own store. Threading that repository is PUB-001b's booked residual and the next
 unit's code task, not a Help question; the legs and scenario 06 are written so that more activity layouts only

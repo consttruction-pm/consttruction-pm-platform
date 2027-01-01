@@ -1667,10 +1667,13 @@ def test_the_markdown_path_claims_table_matches_the_committed_prose() -> None:
     fp = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "docs/reference/help/engineering-v26/pages.txt:22841")]
     assert fp[4] == "full-path" and "Reports tab" in fp[8], fp
     # The two coordinates D-727 published wrong, read back as the lines that actually carry the claim.
-    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2705")]
+    pr = cell[("docs/qa/CUBI_V26_HELP_DECISION_REGISTER.md", "production_runtime.py:2753")]
     assert pr[4] == "basename-unique" and pr[5] == "src/construction_pm/deployment/production_runtime.py", pr
     assert "initialize_production_schema" in pr[8], pr
     assert not [r for r in rows if r[3] == "production_runtime.py:2670"], "the mis-pointed runtime cite is published again"
+    # 2705 is the same call one coordinate earlier, which is where the prose aimed until this branch's scenario
+    # mount grew 48 lines above it. Re-pinned, not re-explained: the claim is about the boot-time schema report.
+    assert not [r for r in rows if r[3] == "production_runtime.py:2705"], "the pre-mount runtime coordinate is back"
     fmt = cell[("docs/qa/CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md", "apps/web/src/workspace-formats.ts:127-130")]
     assert fmt[4] == "full-path" and "unitLabel" in fmt[8], fmt
     assert not [r for r in rows if r[3].startswith("workspace-view.ts:5448")], \
