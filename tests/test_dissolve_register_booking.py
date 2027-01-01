@@ -258,7 +258,7 @@ def test_the_instruments_own_falsifications_still_refuse_over_this_artifact(tmp_
         "--head=%s" % HEAD, "--run=%s" % RUN, "--only=%s" % SPEC, control=True,
     )
     assert out.returncode == 0, (out.returncode, out.stdout[-900:], out.stderr[-300:])
-    assert "CONTROL PASS: all 19 planted falsifications were refused" in out.stdout, out.stdout[-900:]
+    assert "CONTROL PASS: all 23 planted falsifications were refused" in out.stdout, out.stdout[-900:]
     # The artifact this row rests on is the one the falsifications are planted into, so a control that skipped it
     # for want of a report would read as a pass it never measured.
     assert "CONTROL foreign_gitHead caught=true" in out.stdout, out.stdout[-900:]
