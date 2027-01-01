@@ -216,7 +216,7 @@ def test_the_step_holds_its_slot_behind_the_website_report_register() -> None:
     # it creates did not exist before this line, so nothing recorded can disagree about its shape.
     step = next(entry for entry in PRODUCTION_STEPS if entry.version == _STEP_VERSION)
     assert step.name == _STEP_NAME
-    assert PRODUCTION_STEPS[-1].version == 79, "the tail is 79 ai-credit-sharing now"
+    assert PRODUCTION_STEPS[-1].version == 80, "step 76 is no longer the tail; this pack says it is"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The relation this one keys into is step 51's ``oauth_token`` — a selection cannot be consulted
     # before the grant table that minted its ``family_id`` exists. The two steps immediately ahead are the
@@ -242,6 +242,7 @@ def test_a_database_recorded_through_step_72_applies_the_register_once() -> None
         (_STEP_VERSION + 4, "ai-credit-pricing"),
         (_STEP_VERSION + 5, "ai-credit-settlement"),
         (_STEP_VERSION + 6, "ai-credit-sharing"),
+        (_STEP_VERSION + 7, "portfolio-selection-session-table"),
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

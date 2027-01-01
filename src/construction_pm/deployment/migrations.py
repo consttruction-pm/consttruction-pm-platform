@@ -2192,6 +2192,32 @@ def _initialize_identity_self_registered_column(connection: Any) -> None:
     )
 
 
+def _initialize_portfolio_selection_table(connection: Any) -> None:
+    """Give a deployed database the table that remembers a session's current portfolio.
+
+    ``File > Select Project Portfolio`` (ENG-KEY-K013, G57535-02 pages.txt:2062 and the
+    action-toolbar row at :2853-2862) narrows the project list to one portfolio, and the choice
+    is a persisted session preference: ``GET /api/session/portfolio`` reports
+    ``persisted=false`` and ``PUT`` answers ``PORTFOLIO_STORE_UNAVAILABLE`` when there is no
+    store behind it. The composition used to recognise only a SQLite connection there, so on
+    the hosted PostgreSQL engine the command could list portfolios and never open one; this step
+    creates the relation the PostgreSQL store now binds to, delegating to
+    ``PostgresPortfolioSelectionStore.initialize_schema()`` the way step 73 delegates the MCP
+    project selection.
+
+    ``initialize_schema`` and not ``initialize`` is the load-bearing half: ``_step_scope`` runs
+    this body inside a transaction the boot owns, and a ``commit()`` from inside it is a
+    ``ProgrammingError`` that takes the whole step down - the CB-15 shape step 63 documents. The
+    table keys on ``session_id`` alone, so it holds no tenant column, but a row still says which
+    project set an account was looking at, so it receives the step-16 direct-API lock.
+    """
+
+    from ..portfolio_selection_persistence import PostgresPortfolioSelectionStore
+
+    PostgresPortfolioSelectionStore(connection).initialize_schema()
+    _harden_tables(connection, ("portfolio_selection",))
+
+
 def _initialize_status_update_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
 
@@ -2574,6 +2600,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "ai-credit-sharing",
         1,
         _initialize_ai_credit_sharing,
+    ),
+    MigrationStep(
+        80,
+        "portfolio-selection-session-table",
+        1,
+        _initialize_portfolio_selection_table,
     ),
 )
 
